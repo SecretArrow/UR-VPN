@@ -197,7 +197,8 @@ public final class ApiKeyManager {
         }
 
         public String clientId() {
-            return secrets.get("client_id:" + id);
+            String v = secrets.get("client_id:" + id);
+            return v == null ? "" : v;
         }
 
         public void clientId(String v) {
@@ -205,7 +206,8 @@ public final class ApiKeyManager {
         }
 
         public String jwt() {
-            return secrets.get("client_jwt:" + id);
+            String v = secrets.get("client_jwt:" + id);
+            return v == null ? "" : v;
         }
 
         public boolean jwt(String v) {
