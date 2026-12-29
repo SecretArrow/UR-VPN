@@ -1,0 +1,4 @@
+// Top-level build file. Versions match the URnetwork Android embed example (AGP 8.11.1).
+plugins {
+    id 'com.android.application' version '8.11.1' apply false
+}

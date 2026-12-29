@@ -1,0 +1,170 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">UR VPN</string>
+
+    <!-- navigation -->
+    <string name="nav_home">Utama</string>
+    <string name="nav_locations">Lokasi</string>
+    <string name="nav_bridge">JS Bridge</string>
+    <string name="nav_settings">Pengaturan</string>
+
+    <!-- home -->
+    <string name="status_stopped">Berhenti</string>
+    <string name="status_provisioning">Menyiapkan…</string>
+    <string name="status_connecting">Menghubungkan…</string>
+    <string name="status_connected">Terhubung</string>
+    <string name="status_client_limit">Batas client</string>
+    <string name="status_signed_out">Belum masuk</string>
+    <string name="status_error">Kesalahan</string>
+    <string name="hint_tap_connect">Tekan Hubungkan untuk membuat tunnel. Hanya trafik aplikasi ini (termasuk permintaan dari JS bridge) yang melewati URnetwork.</string>
+    <string name="label_destination">Tujuan</string>
+    <string name="destination_best_available">Terbaik tersedia</string>
+    <string name="label_exit_ip">IP exit</string>
+    <string name="value_unknown">—</string>
+    <string name="fresh_ip">IP baru</string>
+    <string name="used_ip">sudah pernah dipakai</string>
+    <string name="unverified_ip">belum terverifikasi</string>
+    <string name="action_connect">Hubungkan</string>
+    <string name="action_disconnect">Putuskan</string>
+    <string name="action_rotate_ip">Ganti IP</string>
+    <string name="action_check_ip">Cek IP</string>
+    <string name="card_safety_title">Jaminan mode aman</string>
+    <string name="card_safety_subtitle">Dipaksa aktif setiap kali terhubung. Jika salah satu gagal, koneksi langsung dimatikan.</string>
+    <string name="safety_share_off">Berbagi koneksi internet Anda: NONAKTIF (terkunci)</string>
+    <string name="safety_direct_off">Jalur langsung yang membocorkan IP asli: NONAKTIF</string>
+    <string name="safety_pq_on">Enkripsi post-quantum ke provider: AKTIF</string>
+    <string name="safety_shared_zero">Trafik yang dibagikan untuk pengguna lain: 0 B</string>
+    <string name="safety_fail">Pemeriksaan gagal</string>
+    <string name="card_usage_title">Penggunaan data tunnel</string>
+    <string name="label_received">Diterima</string>
+    <string name="label_sent">Dikirim</string>
+    <string name="data_cap_unknown">Batas data: memeriksa…</string>
+    <string name="home_footnote">Tunnel ini bersifat in-app (tanpa VpnService): aplikasi lain di ponsel tidak terpengaruh dan koneksi Anda tidak pernah dibagikan ke jaringan URnetwork.</string>
+    <string name="providers_count">%1$d provider terhubung</string>
+    <string name="client_limit_retry">Coba lagi pukul %1$s UTC</string>
+
+    <!-- locations -->
+    <string name="hint_search_location">Cari negara, wilayah, atau kota</string>
+    <string name="locations_hint">Ketik untuk mencari (mis. \"Jakarta\", \"Japan\"). Kosongkan untuk melihat semua negara.</string>
+    <string name="locations_loading">Memuat daftar lokasi…</string>
+    <string name="locations_error">Gagal memuat lokasi: %1$s</string>
+    <string name="locations_need_login">Masuk terlebih dahulu (Pengaturan) untuk melihat lokasi.</string>
+    <string name="provider_count">%1$d provider</string>
+    <string name="provider_pick_title">Pilih provider (node exit)</string>
+    <string name="provider_pick_message">IP exit tidak diketahui sebelum terhubung. Pilih node, lalu IP ditampilkan dan dicatat di riwayat.</string>
+    <string name="provider_auto">Otomatis (provider terbaik)</string>
+    <string name="provider_speed">± %1$s</string>
+    <string name="location_type_country">Negara</string>
+    <string name="location_type_region">Wilayah</string>
+    <string name="location_type_city">Kota</string>
+    <string name="providers_loading">Memuat provider…</string>
+    <string name="providers_error">Gagal memuat provider: %1$s</string>
+
+    <!-- bridge -->
+    <string name="bridge_status_disconnected">Bridge: tunnel belum terhubung</string>
+    <string name="bridge_status_connected">Bridge: terhubung, exit %1$s</string>
+    <string name="bridge_disabled">JS bridge dinonaktifkan di Pengaturan.</string>
+    <string name="action_reload">Muat ulang</string>
+
+    <!-- settings: credential -->
+    <string name="card_credential_title">Kredensial</string>
+    <string name="card_credential_subtitle">Kredensial disimpan terenkripsi dengan Android Keystore, tidak pernah dicatat, dan tidak masuk backup.</string>
+    <string name="mode_token_server">Token server (disarankan): API key tetap di server Anda</string>
+    <string name="mode_api_key">API key URnetwork (pemakaian pribadi / uji coba)</string>
+    <string name="hint_token_server_url">URL token server (https://…)</string>
+    <string name="hint_session_token">Token sesi dari server Anda</string>
+    <string name="hint_api_key">API key (urn_…)</string>
+    <string name="helper_api_key">API key adalah kredensial root untuk seluruh network Anda. Jangan bagikan dan jangan tanam di APK yang disebarluaskan.</string>
+    <string name="action_save">Simpan</string>
+    <string name="action_test">Uji</string>
+    <string name="action_delete_client">Hapus client instalasi ini dari network</string>
+    <string name="credential_saved">Tersimpan.</string>
+    <string name="credential_keystore_failed">Keystore tidak dapat menyimpan kredensial. Coba lagi setelah membuka kunci layar.</string>
+    <string name="credential_test_ok">Kredensial valid: client %1$s</string>
+    <string name="credential_test_failed">Gagal: %1$s</string>
+    <string name="credential_test_running">Menguji…</string>
+
+    <!-- settings: options -->
+    <string name="card_options_title">Opsi tunnel</string>
+    <string name="opt_avoid_used_ip">Hindari IP yang sudah dipakai</string>
+    <string name="opt_avoid_used_ip_help">Setelah terhubung, app membaca IP exit. Jika IP ada di riwayat, app berpindah ke provider lain (hingga jumlah percobaan di bawah). Di URnetwork Pro, fitur Unique IP asli ikut diaktifkan.</string>
+    <string name="opt_single_exit">Satu exit saja (IP lebih konsisten)</string>
+    <string name="opt_blocker">Blokir iklan, tracker, dan malware</string>
+    <string name="opt_bridge">Aktifkan JS bridge</string>
+    <string name="opt_sdk_log">Log SDK (diagnostik)</string>
+    <string name="opt_history_days">Riwayat IP diingat (hari)</string>
+    <string name="opt_max_attempts">Maks. percobaan cari IP baru</string>
+    <string name="opt_bridge_origins">Asal halaman yang boleh memakai bridge</string>
+    <string name="opt_bridge_origins_help">Satu origin per baris, mis. https://example.com. Halaman demo bawaan selalu diizinkan.</string>
+    <string name="options_saved">Opsi tersimpan.</string>
+
+    <!-- settings: history -->
+    <string name="card_history_title">Riwayat IP exit (%1$d)</string>
+    <string name="card_history_subtitle">IP yang pernah dipakai instalasi ini. Dipakai mode \"Hindari IP yang sudah dipakai\".</string>
+    <string name="action_clear_history">Hapus riwayat</string>
+    <string name="history_empty">Belum ada IP tercatat.</string>
+    <string name="clear_history_confirm">Hapus semua riwayat IP?</string>
+    <string name="action_cancel">Batal</string>
+    <string name="action_delete">Hapus</string>
+    <string name="action_confirm">Ya, hapus</string>
+
+    <!-- settings: about -->
+    <string name="card_about_title">Tentang</string>
+    <string name="about_text">Berbasis URnetwork SDK (MPL-2.0, github.com/urnetwork). Mode berbagi koneksi dinonaktifkan permanen di app ini. Kredensial tidak pernah dicatat.</string>
+    <string name="action_licenses">Lisensi sumber terbuka</string>
+    <string name="action_crash_log">Lihat log crash terakhir</string>
+    <string name="no_crash_log">Tidak ada crash tercatat.</string>
+    <string name="licenses_unavailable">Lisensi belum tersedia (SDK tidak dimuat).</string>
+    <string name="delete_client_confirm">Client instalasi ini akan dihapus dari network Anda dan koneksi diputus. Lanjutkan?</string>
+    <!-- background service -->
+    <string name="notif_channel_name">Status tunnel</string>
+    <string name="notif_channel_desc">Status tunnel yang berjalan di latar belakang</string>
+    <string name="notif_connected_title">UR VPN aktif · %1$s</string>
+    <string name="notif_exit_ip">IP exit: %1$s</string>
+    <string name="notif_speed">▼ %1$s · ▲ %2$s</string>
+    <string name="notif_duration">%1$s</string>
+    <string name="notif_connecting_title">Menghubungkan UR VPN…</string>
+    <string name="notif_stopped_title">UR VPN berhenti</string>
+    <string name="notif_action_new_ip">IP baru</string>
+    <string name="notif_action_disconnect">Putuskan</string>
+
+    <!-- API keys -->
+    <string name="keys_title">API keys (rotasi)</string>
+    <string name="keys_subtitle">Centang key yang dipakai. Satu key dipakai langsung; beberapa key yang dicentang digilir (round-robin) setiap kali terhubung / ganti IP.</string>
+    <string name="keys_empty">Belum ada key. Tambahkan key URnetwork (urn_…).</string>
+    <string name="key_add">Tambah API key</string>
+    <string name="key_label_hint">Nama (mis. Utama, Cadangan)</string>
+    <string name="key_value_hint">API key (urn_…)</string>
+    <string name="key_added">Key tersimpan terenkripsi.</string>
+    <string name="key_duplicate">Key sudah ada.</string>
+    <string name="key_invalid">Format key tidak dikenali (harus diawali urn_).</string>
+    <string name="key_delete_confirm">Hapus key \"%1$s\"? Client network-nya tidak dihapus otomatis.</string>
+    <string name="key_removed">Key dihapus.</string>
+    <string name="keys_selected_none">Tidak ada key dicentang.</string>
+    <string name="keys_selected_one">%1$d key dipilih</string>
+    <string name="keys_selected_many">%1$d key dipilih · digilir per koneksi</string>
+
+    <!-- dashboard -->
+    <string name="dash_speed_title">Kecepatan</string>
+    <string name="dash_down">▼ Turun</string>
+    <string name="dash_up">▲ Naik</string>
+    <string name="dash_session">Durasi</string>
+    <string name="dash_totals_title">Total tunnel</string>
+    <string name="dash_network_title">Jaringan &amp; keamanan</string>
+    <string name="dash_active_key">Key aktif</string>
+    <string name="dash_active_network">Network</string>
+    <string name="dash_client_id">Client</string>
+    <string name="dash_quality">Kualitas (turun/naik)</string>
+    <string name="dash_queue_delay">Antrean (turun/naik)</string>
+    <string name="dash_blocker">Blokir: %1$d diblokir · %2$d diizinkan · DNS %3$d</string>
+    <string name="dash_window">Jendela: %1$d/%2$d · IPv6 %3$s · UDP %4$s</string>
+    <string name="dash_providers_title">Server (node exit)</string>
+    <string name="dash_providers_empty">Belum ada server terhubung.</string>
+    <string name="dash_provider_since">terhubung %1$s</string>
+    <string name="dash_provider_route">rute: %1$s</string>
+    <string name="dash_direct">langsung</string>
+    <string name="dash_via_extender">via extender</string>
+    <string name="dash_history_title">Riwayat IP (%1$d)</string>
+    <string name="notif_permission_rationale">Notifikasi diperlukan agar tunnel tetap berjalan di latar belakang dengan statusnya. Izinkan notifikasi untuk melanjutkan.</string>
+    <string name="notif_permission_settings">Buka pengaturan</string>
+</resources>

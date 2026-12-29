@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="surface">#1B2320</color>
+    <color name="background">#0F1512</color>
+    <color name="text_primary">#E6EFEA</color>
+    <color name="text_secondary">#A5B5AE</color>
+    <color name="brand_light">#1F4D3E</color>
+    <color name="background_card">#1B2320</color>
+</resources>

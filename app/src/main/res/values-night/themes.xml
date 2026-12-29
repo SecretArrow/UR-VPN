@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.UrVpn" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="colorPrimary">#5FD3A5</item>
+        <item name="colorOnPrimary">#003824</item>
+        <item name="colorPrimaryContainer">#1F4D3E</item>
+        <item name="colorOnPrimaryContainer">#B8F0D8</item>
+        <item name="colorSecondary">#5FD3A5</item>
+        <item name="colorSurface">@color/surface</item>
+        <item name="android:colorBackground">@color/background</item>
+        <item name="android:statusBarColor">@color/background</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:navigationBarColor">@color/background</item>
+        <item name="android:windowLightNavigationBar">false</item>
+    </style>
+</resources>

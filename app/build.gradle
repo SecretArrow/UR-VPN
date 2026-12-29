@@ -1,0 +1,113 @@
+plugins {
+    id 'com.android.application'
+}
+
+def envKeystore = System.getenv('URVPN_KEYSTORE_FILE')
+def keystoreFile = (envKeystore != null && file(envKeystore).exists()) ? file(envKeystore) : null
+
+android {
+    namespace 'dev.urvpn.tunnel'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId 'dev.urvpn.tunnel'
+        minSdk 26
+        targetSdk 36
+        versionCode ((findProperty('versionCode') ?: '1') as Integer)
+        versionName (findProperty('versionName') ?: '1.0.0')
+        // The gomobile AAR ships arm64-v8a, armeabi-v7a and x86_64 (about 85 MB of native library
+        // each). Keep all three so the app also runs on emulators and Chromebooks; the libraries
+        // are compressed inside the APK (packagingOptions below). A phone-only APK is about a third:
+        //   gradle assembleDebug -Pandroid.injected.build.abi=arm64-v8a
+        ndk { abiFilters 'arm64-v8a', 'armeabi-v7a', 'x86_64' }
+        testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
+    }
+
+    // Per-ABI APKs for the releases, plus one universal APK. The release workflow renames the
+    // outputs to UR-VPN_<version>_<abi>.apk.
+    splits {
+        abi {
+            enable true
+            reset()
+            include 'arm64-v8a', 'armeabi-v7a', 'x86_64'
+            isUniversalApk = true
+        }
+    }
+
+    signingConfigs {
+        if (keystoreFile != null) {
+            release {
+                storeFile keystoreFile
+                storePassword System.getenv('URVPN_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('URVPN_KEY_ALIAS') ?: 'urvpn'
+                keyPassword System.getenv('URVPN_KEY_PASSWORD') ?: System.getenv('URVPN_KEYSTORE_PASSWORD')
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            if (keystoreFile != null) {
+                signingConfig signingConfigs.release
+            }
+        }
+        debug {
+            // Debug builds may talk to a token server on the host over plain HTTP
+            // (10.0.2.2 / 127.0.0.1); see src/debug/res/xml/network_security_config.xml.
+            applicationIdSuffix '.debug'
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    buildFeatures {
+        buildConfig true
+    }
+
+    packagingOptions {
+        jniLibs { useLegacyPackaging true }
+    }
+
+    lint {
+        abortOnError false
+        checkReleaseBuilds false
+    }
+}
+
+dependencies {
+    // The URnetwork SDK (package com.bringyour.sdk, MPL-2.0).
+    //
+    //  1. The AAR in app/libs/ (scripts/build-aar.sh rebuilds it), or
+    //  2. -PurnetworkSdkAar=/abs/path/URnetworkSdk.aar, or
+    //  3. -PurnetworkSdkVersion=<version> once io.ur:urnetwork-android is published.
+    def sdkAarProp = findProperty('urnetworkSdkAar')
+    def sdkAar = sdkAarProp ? file(sdkAarProp) : file('libs/URnetworkSdk.aar')
+    def sdkVersion = findProperty('urnetworkSdkVersion')
+    if (sdkVersion != null) {
+        implementation "io.ur:urnetwork-android:${sdkVersion}"
+    } else if (sdkAar.exists()) {
+        implementation files(sdkAar)
+    } else {
+        throw new GradleException("URnetwork SDK AAR not found. Build it with scripts/build-aar.sh and copy it to app/libs/URnetworkSdk.aar (or pass -PurnetworkSdkAar=<path>).")
+    }
+
+    implementation 'androidx.appcompat:appcompat:1.7.0'
+    implementation 'com.google.android.material:material:1.12.0'
+    implementation 'androidx.constraintlayout:constraintlayout:2.2.0'
+    implementation 'androidx.swiperefreshlayout:swiperefreshlayout:1.1.0'
+
+    testImplementation 'junit:junit:4.13.2'
+    // org.json is a stub in Android JVM unit tests; use the real implementation there.
+    testImplementation 'org.json:json:20240303'
+
+    androidTestImplementation 'androidx.test:core:1.6.1'
+    androidTestImplementation 'androidx.test.ext:junit:1.2.1'
+    androidTestImplementation 'androidx.test:runner:1.6.2'
+    androidTestImplementation 'androidx.test:rules:1.6.1'
+    androidTestImplementation 'androidx.test.espresso:espresso-core:3.6.1'
+}

@@ -1,0 +1,78 @@
+package dev.urvpn.tunnel.core;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+
+/** Non-secret settings. Secrets never go here: see {@link SecretStore}. */
+public final class AppPrefs {
+    private final SharedPreferences p;
+
+    public AppPrefs(Context context) {
+        p = context.getApplicationContext().getSharedPreferences("urvpn_prefs", Context.MODE_PRIVATE);
+    }
+
+    public static AppPrefs get(Context c) {
+        return new AppPrefs(c);
+    }
+
+    // ---- credential mode ----
+    /** "token_server" (recommended) or "api_key". */
+    public String credentialMode() { return p.getString("cred_mode", "api_key"); }
+    public void credentialMode(String v) { p.edit().putString("cred_mode", v).apply(); }
+
+    public String tokenServerUrl() { return p.getString("token_server_url", ""); }
+    public void tokenServerUrl(String v) { p.edit().putString("token_server_url", v).apply(); }
+
+    public String clientId() { return p.getString("client_id", ""); }
+    public void clientId(String v) { p.edit().putString("client_id", v).apply(); }
+
+    // ---- destination ----
+    /** Selected destination as JSON: {"type":"best_available"|"country"|"region"|"city","location_id":"...","name":"...","country_code":"..."} */
+    public String destinationJson() { return p.getString("destination", ""); }
+    public void destinationJson(String v) { p.edit().putString("destination", v).apply(); }
+
+    /** A pinned provider client id; "" means no pin. */
+    public String pinnedProviderId() { return p.getString("pinned_provider", ""); }
+    public void pinnedProviderId(String v) { p.edit().putString("pinned_provider", v).apply(); }
+
+    // ---- options ----
+    public boolean avoidUsedIp() { return p.getBoolean("avoid_used_ip", true); }
+    public void avoidUsedIp(boolean v) { p.edit().putBoolean("avoid_used_ip", v).apply(); }
+
+    public int historyDays() { return p.getInt("history_days", 30); }
+    public void historyDays(int v) { p.edit().putInt("history_days", v).apply(); }
+
+    public int maxAttempts() { return p.getInt("max_attempts", 6); }
+    public void maxAttempts(int v) { p.edit().putInt("max_attempts", v).apply(); }
+
+    public boolean blockerEnabled() { return p.getBoolean("blocker", true); }
+    public void blockerEnabled(boolean v) { p.edit().putBoolean("blocker", v).apply(); }
+
+    /** One exit at a time (fixed window of 1) so the exit IP is deterministic. */
+    public boolean singleExit() { return p.getBoolean("single_exit", true); }
+    public void singleExit(boolean v) { p.edit().putBoolean("single_exit", v).apply(); }
+
+    /** Allow the JS bridge to reach literal private/loopback addresses (off by default). */
+    public boolean allowPrivateTargets() { return p.getBoolean("allow_private", false); }
+    public void allowPrivateTargets(boolean v) { p.edit().putBoolean("allow_private", v).apply(); }
+
+    /** Origins allowed to use the JS bridge, one per line ("https://example.com"). */
+    public String bridgeOrigins() { return p.getString("bridge_origins", ""); }
+    public void bridgeOrigins(String v) { p.edit().putString("bridge_origins", v).apply(); }
+
+    public boolean bridgeEnabled() { return p.getBoolean("bridge_enabled", true); }
+    public void bridgeEnabled(boolean v) { p.edit().putBoolean("bridge_enabled", v).apply(); }
+
+    public int fetchTimeoutSeconds() { return p.getInt("fetch_timeout", 30); }
+    public void fetchTimeoutSeconds(int v) { p.edit().putInt("fetch_timeout", v).apply(); }
+
+    public int maxBodyKb() { return p.getInt("max_body_kb", 2048); }
+    public void maxBodyKb(int v) { p.edit().putInt("max_body_kb", v).apply(); }
+
+    public boolean sdkLogEnabled() { return p.getBoolean("sdk_log", false); }
+    public void sdkLogEnabled(boolean v) { p.edit().putBoolean("sdk_log", v).apply(); }
+
+    /** Set once the user has read the first-run notice. */
+    public boolean noticeSeen() { return p.getBoolean("notice_seen", false); }
+    public void noticeSeen(boolean v) { p.edit().putBoolean("notice_seen", v).apply(); }
+}

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="brand">#1B5E4B</color>
+    <color name="brand_dark">#0E3A2E</color>
+    <color name="brand_light">#E3F1EC</color>
+    <color name="accent">#19A974</color>
+    <color name="danger">#B3261E</color>
+    <color name="warn">#9A6B00</color>
+    <color name="surface">#FFFFFF</color>
+    <color name="background">#F4F7F5</color>
+    <color name="text_primary">#12201B</color>
+    <color name="text_secondary">#4A5A54</color>
+    <color name="connected">#19A974</color>
+    <color name="connecting">#D08A00</color>
+    <color name="stopped">#6B7772</color>
+</resources>

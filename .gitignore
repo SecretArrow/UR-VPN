@@ -1,0 +1,14 @@
+# Build output
+/build/
+/app/build/
+/.gradle/
+/local.properties
+*.iml
+.idea/
+/captures/
+.externalNativeBuild/
+.cxx/
+
+# The signing keystore lives only in GitHub Secrets; never commit one.
+*.jks
+*.keystore

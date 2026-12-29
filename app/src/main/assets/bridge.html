@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>UR Tunnel · JS Bridge</title>
+<style>
+  :root { --brand:#1B5E4B; --bg:#F4F7F5; --card:#fff; --text:#12201B; --muted:#4A5A54; --ok:#19A974; --bad:#B3261E; --warn:#9A6B00; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#0F1512; --card:#1B2320; --text:#E6EFEA; --muted:#A5B5AE; } }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background:var(--bg); color:var(--text); }
+  header { padding:14px 16px 6px; }
+  h1 { font-size:18px; margin:0 0 4px; }
+  .pill { display:inline-block; padding:2px 10px; border-radius:999px; font-size:12px; font-weight:600; background:#e6e9e8; color:var(--text); }
+  .pill.ok { background:#ddf5ea; color:#0E3A2E; } .pill.warn { background:#fff1d6; color:#6b4a00; } .pill.bad { background:#f9e3e1; color:#8a1d17; }
+  section { background:var(--card); margin:10px 16px; padding:14px; border-radius:14px; box-shadow:0 1px 2px rgba(0,0,0,.06); }
+  h2 { font-size:15px; margin:0 0 10px; }
+  label { display:block; font-size:12px; color:var(--muted); margin:8px 0 4px; }
+  input, select, button { font:inherit; }
+  input, select { width:100%; padding:9px 10px; border:1px solid #c9d3cf; border-radius:8px; background:var(--bg); color:var(--text); }
+  button { padding:9px 12px; border:0; border-radius:8px; background:var(--brand); color:#fff; font-weight:600; cursor:pointer; }
+  button.ghost { background:transparent; color:var(--brand); border:1px solid var(--brand); }
+  button:disabled { opacity:.5; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; } .row > * { flex:1 1 auto; }
+  .kv { display:grid; grid-template-columns:auto 1fr; gap:4px 12px; font-size:14px; }
+  .kv b { color:var(--muted); font-weight:500; }
+  code, pre { font:12.5px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  pre { background:#0f1512; color:#d9efe4; padding:10px; border-radius:8px; overflow:auto; max-height:220px; white-space:pre-wrap; word-break:break-all; }
+  .muted { color:var(--muted); font-size:13px; }
+  #log { max-height:260px; }
+  details { margin-top:8px; } summary { cursor:pointer; color:var(--brand); font-weight:600; }
+  ul { padding-left:18px; margin:6px 0; } li { margin:3px 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>UR Tunnel · JS Bridge</h1>
+  <span id="pill" class="pill">memuat…</span> <span id="exit" class="muted"></span>
+</header>
+
+<section>
+  <h2>Koneksi</h2>
+  <label for="location">Lokasi (kosong = semua negara; ketik untuk mencari)</label>
+  <div class="row">
+    <input id="search" placeholder="mis. Jakarta / Japan / Indonesia">
+    <button id="btnSearch" class="ghost">Cari</button>
+  </div>
+  <label for="location">Pilih lokasi</label>
+  <select id="location"><option value="">Terbaik tersedia</option></select>
+  <label for="provider">Provider / node exit (opsional)</label>
+  <select id="provider"><option value="">Otomatis (provider terbaik)</option></select>
+  <div class="row" style="margin-top:10px">
+    <button id="btnConnect">Hubungkan</button>
+    <button id="btnWait" class="ghost">Tunggu terhubung</button>
+    <button id="btnRotate" class="ghost">Ganti IP</button>
+    <button id="btnDisconnect" class="ghost">Putuskan</button>
+  </div>
+  <p class="muted">Mode "hindari IP yang sudah dipakai" diatur di Pengaturan app. Hasilnya terlihat pada <code>exit_ip_fresh</code>.</p>
+</section>
+
+<section>
+  <h2>Akses URL lewat tunnel</h2>
+  <label for="method">Method</label>
+  <select id="method"><option>GET</option><option>POST</option><option>PUT</option><option>DELETE</option><option>HEAD</option><option>PATCH</option></select>
+  <label for="url">URL</label>
+  <input id="url" value="https://api.ipify.org?format=json" inputmode="url">
+  <label for="body">Body (teks, opsional)</label>
+  <input id="body" placeholder='{"a":1}'>
+  <div class="row" style="margin-top:10px">
+    <button id="btnFetch">Fetch</button>
+    <button id="btnIp" class="ghost">Berapa IP exit saya?</button>
+  </div>
+  <pre id="response">—</pre>
+  <p class="muted">Permintaan <b>gagal</b> (kode <code>tunnel_not_connected</code>) ketika tunnel belum terhubung: tidak pernah jatuh ke koneksi biasa ponsel.</p>
+</section>
+
+<section>
+  <h2>Status &amp; riwayat</h2>
+  <div class="kv" id="state"></div>
+  <div class="row" style="margin-top:10px">
+    <button id="btnHistory" class="ghost">Muat riwayat IP</button>
+    <button id="btnClear" class="ghost">Hapus riwayat</button>
+  </div>
+  <ul id="history"></ul>
+</section>
+
+<section>
+  <h2>Log</h2>
+  <pre id="log"></pre>
+</section>
+
+<section>
+  <details>
+    <summary>Referensi API untuk JS Anda</summary>
+    <p class="muted">Semua method ada di <code>window.UrBridge</code> (objek ini hanya diberikan ke halaman yang diizinkan di Pengaturan). Setiap method mengembalikan string JSON: <code>{"ok":true,...}</code> atau <code>{"ok":false,"error":{"code","message"}}</code>.</p>
+    <pre>// status
+const s = JSON.parse(UrBridge.getState());            // s.state.status: "connected" | "connecting" | ...
+// connect ke lokasi / provider
+UrBridge.connect(JSON.stringify({
+  location: {type:"best_available"}                    // atau {type:"country", location_id:"…"}
+}));                                                   // provider_id:"…" opsional; wait:true untuk menunggu
+const r = JSON.parse(UrBridge.waitForConnection("{}"));
+// daftar lokasi &amp; provider
+JSON.parse(UrBridge.listLocations("Jakarta"));         // {ok, locations:[{type,location_id,name,country_code,provider_count}]}
+JSON.parse(UrBridge.listProviders("&lt;location_id&gt;"));   // {ok, providers:[{client_id,city,region,country_code,estimated_bytes_per_second}]}
+// fetch lewat tunnel (fail-closed)
+const res = JSON.parse(UrBridge.fetch(JSON.stringify({
+  method:"GET", url:"https://example.com/", headers:{"Accept":"application/json"},
+  body:"…", body_base64:"…", timeout_ms:30000, max_body_bytes:2097152, follow_redirects:true
+})));  // {ok, status, headers, body, body_base64, url, elapsed_ms, truncated}
+// IP exit
+JSON.parse(UrBridge.getExitIp());                      // {ok, ip, fresh, checked_at}
+UrBridge.rotate(); UrBridge.disconnect();
+JSON.parse(UrBridge.getHistory()); UrBridge.clearHistory();
+// perubahan status didorong ke halaman
+window.UrTunnel = { onState(stateJson){ /* … */ } };</pre>
+  </details>
+</section>
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var logEl = $('log');
+  function log(msg) {
+    var t = new Date().toLocaleTimeString();
+    logEl.textContent = t + '  ' + msg + '\n' + logEl.textContent;
+  }
+  function call(name, arg) {
+    try {
+      if (typeof UrBridge === 'undefined') { log('UrBridge tidak tersedia di halaman ini'); return null; }
+      var raw = arg === undefined ? UrBridge[name]() : UrBridge[name](arg);
+      var obj = JSON.parse(raw);
+      if (!obj.ok) log(name + ' → ERROR ' + obj.error.code + ': ' + obj.error.message);
+      return obj;
+    } catch (e) { log(name + ' → exception ' + e); return null; }
+  }
+  function show(res) {
+    $('response').textContent = res ? JSON.stringify(res, null, 2) : '—';
+  }
+  function pill(state) {
+    var p = $('pill'), map = { connected:['ok','terhubung'], connecting:['warn','menghubungkan…'], provisioning:['warn','menyiapkan…'],
+      client_limit:['bad','batas client'], signed_out:['bad','belum masuk'], error:['bad','kesalahan'], stopped:['','berhenti'] };
+    var m = map[state.status] || ['','?'];
+    p.className = 'pill ' + m[0]; p.textContent = m[1];
+    $('exit').textContent = state.exit_ip ? ('IP exit ' + state.exit_ip + (state.exit_ip_fresh ? ' (baru)' : ' (pernah dipakai)')) : '';
+    var kv = [['status', state.status], ['pesan', state.message || '—'], ['IP exit', state.exit_ip || '—'],
+      ['IP baru', state.exit_ip_fresh], ['provider', state.provider_label || '—'], ['diterima', state.rx_bytes + ' B'],
+      ['dikirim', state.tx_bytes + ' B'], ['dibagikan', state.shared_bytes + ' B'], ['mode berbagi mati', state.share_mode_off],
+      ['IP asli disembunyikan', state.allow_direct_off], ['post-quantum', state.post_quantum], ['hindari IP lama', state.avoid_used_ip]];
+    $('state').innerHTML = kv.map(function (k) { return '<b>' + k[0] + '</b><span>' + String(k[1]).replace(/</g, '&lt;') + '</span>'; }).join('');
+    var busy = state.status === 'connecting' || state.status === 'provisioning';
+    $('btnConnect').disabled = busy; $('btnRotate').disabled = state.status !== 'connected';
+    $('btnConnect').textContent = state.status === 'connected' ? 'Sudah terhubung' : 'Hubungkan';
+  }
+  window.UrTunnel = { onState: function (s) { try { pill(s); } catch (e) {} } };
+  function refresh() { var r = call('getState'); if (r) pill(r.state); }
+  setInterval(refresh, 1500);
+
+  function loadLocations(q) {
+    var r = call('listLocations', q || '');
+    if (!r) return;
+    var sel = $('location'); sel.innerHTML = '<option value="">Terbaik tersedia</option>';
+    (r.locations || []).slice(0, 300).forEach(function (l) {
+      var o = document.createElement('option');
+      o.value = JSON.stringify({ type: l.type, location_id: l.location_id, name: l.name, city: l.city, region: l.region, country: l.country, country_code: l.country_code });
+      o.textContent = (l.type === 'city' ? '   ' : l.type === 'region' ? '  ' : '') + l.name + ' (' + l.country_code.toUpperCase() + ') · ' + l.provider_count;
+      sel.appendChild(o);
+    });
+    log('lokasi dimuat: ' + (r.locations || []).length);
+  }
+  function loadProviders() {
+    var sel = $('location'); var loc = sel.value ? JSON.parse(sel.value) : null;
+    var p = $('provider'); p.innerHTML = '<option value="">Otomatis (provider terbaik)</option>';
+    if (!loc) return;
+    var r = call('listProviders', loc.location_id);
+    if (!r) return;
+    (r.providers || []).forEach(function (x) {
+      var o = document.createElement('option'); o.value = x.client_id;
+      o.textContent = (x.city || x.region || x.country || 'provider') + ' · ' + (x.estimated_bytes_per_second / 1e6).toFixed(1) + ' MB/s';
+      p.appendChild(o);
+    });
+  }
+  $('btnSearch').onclick = function () { loadLocations($('search').value); };
+  $('search').addEventListener('keydown', function (e) { if (e.key === 'Enter') loadLocations($('search').value); });
+  $('location').onchange = loadProviders;
+  $('btnConnect').onclick = function () {
+    var opts = {};
+    var loc = $('location').value; if (loc) opts.location = JSON.parse(loc); else opts.location = { type: 'best_available' };
+    if ($('provider').value) opts.provider_id = $('provider').value;
+    opts.wait = true; opts.timeout_ms = 45000;
+    var r = call('connect', JSON.stringify(opts)); if (r && r.state) { pill(r.state); log('connect: ' + r.state.status + ' ' + (r.state.exit_ip || '')); }
+  };
+  $('btnWait').onclick = function () { var r = call('waitForConnection', '{"timeout_ms":45000}'); if (r && r.state) pill(r.state); };
+  $('btnRotate').onclick = function () { var r = call('rotate'); if (r && r.state) { pill(r.state); log('rotate: ' + (r.state.exit_ip || '—')); } };
+  $('btnDisconnect').onclick = function () { call('disconnect'); };
+  $('btnFetch').onclick = function () {
+    var req = { method: $('method').value, url: $('url').value, timeout_ms: 30000 };
+    if ($('body').value) { req.body = $('body').value; req.headers = { 'Content-Type': 'application/json' }; }
+    var t0 = Date.now(); var r = call('fetch', JSON.stringify(req)); show(r);
+    if (r) log('fetch ' + r.status + ' dalam ' + (Date.now() - t0) + ' ms');
+  };
+  $('btnIp').onclick = function () {
+    var r = call('fetch', JSON.stringify({ method: 'GET', url: 'https://api.ipify.org?format=json' }));
+    if (r) { show(r); try { log('IP exit: ' + JSON.parse(r.body).ip); } catch (e) {} }
+  };
+  $('btnHistory').onclick = function () {
+    var r = call('getHistory'); if (!r) return;
+    $('history').innerHTML = (r.history || []).map(function (h) { return '<li><code>' + h.ip + '</code> · ' + new Date(h.last_seen).toLocaleString() + '</li>'; }).join('') || '<li>kosong</li>';
+  };
+  $('btnClear').onclick = function () { call('clearHistory'); $('history').innerHTML = ''; };
+  refresh(); loadLocations('');
+})();
+</script>
+</body>
+</html>
