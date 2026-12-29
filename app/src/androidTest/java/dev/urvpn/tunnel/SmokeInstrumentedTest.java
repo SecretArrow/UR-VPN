@@ -57,7 +57,7 @@ public class SmokeInstrumentedTest {
         ApiKeyManager.PerKeyState st = keys.prefsFor(first.id);
         st.clientId("client-1");
         assertEquals("client-1", st.clientId());
-        assertFalse(keys.prefsFor(second.id).clientId().equals("client-1"));
+        assertFalse("client-1".equals(keys.prefsFor(second.id).clientId())); // the other key stays empty
         keys.remove(first.id);
         assertEquals("", keys.prefsFor(first.id).clientId());
         assertFalse(keys.add("dup", keys.list().isEmpty() ? "urn_x" : keys.list().get(0).key));
