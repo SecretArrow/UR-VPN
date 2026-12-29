@@ -1,5 +1,6 @@
 package dev.urvpn.tunnel.core;
 
+import dev.urvpn.tunnel.util.Json;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -42,6 +43,8 @@ public final class ApiKeyManager {
             }
         }
     }
+
+    private static final String ROTATION = "api_key_rotation";
 
     private final SecretStore secrets;
 
@@ -142,6 +145,20 @@ public final class ApiKeyManager {
         return null;
     }
 
+    /** The persisted round-robin position (which key a connect starts from). */
+    private int rotationIndex() {
+        String raw = secrets.get(ROTATION);
+        try {
+            return Integer.parseInt(raw == null ? "0" : raw.trim());
+        } catch (NumberFormatException e) {
+            return 0;
+        }
+    }
+
+    private void rotationIndex(int value) {
+        secrets.put(ROTATION, String.valueOf(value));
+    }
+
     /**
      * The next enabled key in rotation, persisted so consecutive connects walk the list. With no
      * enabled key this returns null; with one it returns that key every time.
@@ -191,8 +208,8 @@ public final class ApiKeyManager {
             return secrets.get("client_jwt:" + id);
         }
 
-        public void jwt(String v) {
-            secrets.put("client_jwt:" + id, v);
+        public boolean jwt(String v) {
+            return secrets.put("client_jwt:" + id, v);
         }
 
         public void clearClientState() {

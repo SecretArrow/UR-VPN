@@ -30,7 +30,7 @@ import java.util.TimeZone;
 import dev.urvpn.tunnel.R;
 import dev.urvpn.tunnel.core.ExitIpHistory;
 import dev.urvpn.tunnel.core.Format;
-import dev.urvpn.tunnel.core.Json;
+import dev.urvpn.tunnel.util.Json;
 import dev.urvpn.tunnel.core.TunnelController;
 import dev.urvpn.tunnel.core.TunnelService;
 import dev.urvpn.tunnel.core.TunnelState;
@@ -423,7 +423,7 @@ public final class HomeFragment extends Fragment implements TunnelController.Lis
         if (stamp == 0) {
             TextView t = new TextView(requireContext());
             t.setText(R.string.history_empty);
-            t.setTextAppearance(R.style.Widget_UrVpn.Label);
+            t.setTextAppearance(R.style.Widget_UrVpn_Label);
             dashHistoryList.addView(t);
         }
     }

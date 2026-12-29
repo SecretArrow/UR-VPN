@@ -120,8 +120,8 @@ public final class TunnelService extends Service {
                 getString(R.string.notif_channel_name), NotificationManager.IMPORTANCE_LOW);
         channel.setDescription(getString(R.string.notif_channel_desc));
         channel.setShowBadge(false);
-        channel.setLightsEnabled(false);
-        channel.setVibrationEnabled(false);
+        channel.enableLights(false);
+        channel.enableVibration(false);
         channel.setSound(null, null);
         nm.createNotificationChannel(channel);
     }
