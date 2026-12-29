@@ -43,9 +43,9 @@ public class FormatAndSpeedTest {
     @Test public void meterIgnoresShortWindows() {
         SpeedMeter m = new SpeedMeter();
         m.update(0, 0, 1000);
-        m.update(1250, 0, 1150); // 150 ms: ignored
+        m.update(1250, 0, 1150); // 150 ms: ignored, the baseline is kept
         assertEquals(0, m.downBitsPerSecond());
-        m.update(2500, 0, 2150); // now a full second since the accepted reading
+        m.update(2500, 0, 2000); // exactly one second after the accepted baseline
         assertEquals(20000, m.downBitsPerSecond());
     }
 
