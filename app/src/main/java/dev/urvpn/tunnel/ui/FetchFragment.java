@@ -180,7 +180,6 @@ public final class FetchFragment extends Fragment implements TunnelController.Li
                             : bodyText);
         }));
     }
-    }
 
     private void setRunning(boolean value) {
         running = value;
