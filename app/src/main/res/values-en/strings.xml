@@ -14,7 +14,7 @@
     <string name="status_client_limit">Client limit</string>
     <string name="status_signed_out">Signed out</string>
     <string name="status_error">Error</string>
-    <string name="hint_tap_connect">Tap Connect to open the tunnel. Only this app\'s own traffic (including the URL tab requests) goes through URnetwork.</string>
+    <string name="hint_tap_connect">Tap Connect to open the tunnel. Every app on the phone goes through URnetwork (the VPN key icon appears).</string>
     <string name="label_destination">Destination</string>
     <string name="destination_best_available">Best available</string>
     <string name="label_exit_ip">Exit IP</string>
@@ -37,7 +37,7 @@
     <string name="label_received">Received</string>
     <string name="label_sent">Sent</string>
     <string name="data_cap_unknown">Data cap: checking…</string>
-    <string name="home_footnote">This is an in-app tunnel (no VpnService): other apps on the phone are unaffected and your connection is never shared with the URnetwork network.</string>
+    <string name="home_footnote">The device-wide Android VPN routes every app through URnetwork; the local network stays direct and your connection is never shared with the URnetwork network.</string>
     <string name="providers_count">%1$d providers connected</string>
     <string name="client_limit_retry">Retry at %1$s UTC</string>
 
@@ -175,4 +175,19 @@
         <item>PATCH</item>
         <item>OPTIONS</item>
     </string-array>
+    <!-- Device-wide VPN (VpnService) -->
+    <string name="vpn_status_active">Device VPN active — every app goes through the tunnel (key icon in the status bar).</string>
+    <string name="vpn_status_inactive">Device VPN inactive — only this app goes through the tunnel.</string>
+    <string name="vpn_status_error">Device VPN problem: %1$s</string>
+    <string name="vpn_declined_title">VPN permission not granted</string>
+    <string name="vpn_declined_message">Without VPN permission only this app can use the tunnel. Connect without the device VPN?</string>
+    <string name="vpn_declined_continue">Connect (app mode)</string>
+    <string name="location_stall_title">Location not connected yet</string>
+    <string name="location_stall_message">No provider has responded in %1$s for a while. Use the best available location instead?</string>
+    <string name="location_stall_fallback">Use best available</string>
+    <string name="action_keep_waiting">Keep waiting</string>
+    <string name="opt_device_vpn">Device-wide VPN (Android VPN)</string>
+    <string name="opt_device_vpn_help">Every app flows through the tunnel and Android shows the VPN key icon. Applies to the next connection. The local network (router, printer, cast) stays direct.</string>
+    <string name="providers_error_upgrade">This location is only available on a paid URnetwork plan. Pick another location or Best available.</string>
+    <string name="notif_device_vpn">VPN</string>
 </resources>

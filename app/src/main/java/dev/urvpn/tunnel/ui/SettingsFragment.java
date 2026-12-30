@@ -81,12 +81,14 @@ public final class SettingsFragment extends Fragment {
         v.findViewById(R.id.test_credential_button).setOnClickListener(view -> testCredential());
         v.findViewById(R.id.delete_client_button).setOnClickListener(view -> confirmDeleteClient());
 
+        MaterialSwitch deviceVpn = v.findViewById(R.id.opt_device_vpn);
         MaterialSwitch avoid = v.findViewById(R.id.opt_avoid_used_ip);
         MaterialSwitch single = v.findViewById(R.id.opt_single_exit);
         MaterialSwitch blocker = v.findViewById(R.id.opt_blocker);
         MaterialSwitch sdkLog = v.findViewById(R.id.opt_sdk_log);
         EditText historyDays = v.findViewById(R.id.opt_history_days_input);
         EditText maxAttempts = v.findViewById(R.id.opt_max_attempts_input);
+        deviceVpn.setChecked(controller.prefs().deviceVpn());
         avoid.setChecked(controller.prefs().avoidUsedIp());
         single.setChecked(controller.prefs().singleExit());
         blocker.setChecked(controller.prefs().blockerEnabled());
@@ -94,6 +96,7 @@ public final class SettingsFragment extends Fragment {
         historyDays.setText(String.valueOf(controller.prefs().historyDays()));
         maxAttempts.setText(String.valueOf(controller.prefs().maxAttempts()));
         v.findViewById(R.id.save_options_button).setOnClickListener(view -> {
+            controller.prefs().deviceVpn(deviceVpn.isChecked());
             controller.prefs().avoidUsedIp(avoid.isChecked());
             controller.prefs().singleExit(single.isChecked());
             controller.prefs().blockerEnabled(blocker.isChecked());

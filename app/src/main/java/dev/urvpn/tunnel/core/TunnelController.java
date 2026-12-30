@@ -39,6 +39,11 @@ public final class TunnelController {
         void onState(TunnelState state);
     }
 
+    /** The service that owns the platform VPN interface; told whenever the session changes. */
+    public interface VpnHost {
+        void onSessionChanged(TunnelSession session);
+    }
+
     private static TunnelController instance;
 
     public static synchronized TunnelController get(Context c) {
@@ -62,8 +67,12 @@ public final class TunnelController {
     private final Object walkLock = new Object();
 
     private volatile TunnelSession session;
+    private volatile VpnHost vpnHost;
     private volatile String exitFilterStatus = "";
     private volatile boolean sdkAvailable = true;
+    private boolean deviceVpnActive;
+    private String deviceVpnError = "";
+    private long connectingSince;
     private String lastPublished = "";
     private long lastCapRead;
     private long lastExitIpAttempt;
@@ -113,6 +122,43 @@ public final class TunnelController {
 
     public boolean isSdkAvailable() {
         return sdkAvailable;
+    }
+
+    /** The running session, for the VPN service's packet paths (same package). */
+    TunnelSession currentSession() {
+        return session;
+    }
+
+    /**
+     * Registers the service that owns the platform VPN (TUN) interface. It is told about every
+     * session change with the new session, or null when none runs. Pass null to unregister.
+     */
+    public void setVpnHost(VpnHost host) {
+        final VpnHost h = host;
+        vpnHost = h;
+        if (h != null) {
+            worker.post(() -> {
+                if (vpnHost == h) h.onSessionChanged(session);
+            });
+        }
+    }
+
+    /** The platform VPN interface came up or down (the service reports it). */
+    public void setDeviceVpnActive(boolean up) {
+        worker.post(() -> {
+            deviceVpnActive = up;
+            if (up) deviceVpnError = "";
+            publish(base().build());
+        });
+    }
+
+    /** A best-effort note from the VPN leg; the tunnel itself keeps running regardless. */
+    public void vpnError(String note) {
+        if (note == null || note.isEmpty()) return;
+        worker.post(() -> {
+            deviceVpnError = note;
+            publish(base().build());
+        });
     }
 
     /** Connects: obtains the client JWT, opens the device and connects to the destination. */
@@ -267,7 +313,7 @@ public final class TunnelController {
 
     public void locations(String query, LocationsCallback cb) {
         worker.post(() -> {
-            String jwt = secrets.get(SecretStore.CLIENT_JWT);
+            String jwt = currentClientJwt();
             if (!Jwt.isUsableClientJwt(jwt)) {
                 jwt = ensureCredentialOnWorker(false);
             }
@@ -284,10 +330,34 @@ public final class TunnelController {
         });
     }
 
+    /**
+     * The session's client JWT in any mode: the active key's own state first (API-key mode keeps
+     * one JWT per key), then the token-server slot, then any other selected key's usable one.
+     * Null when nothing usable is stored.
+     */
+    private String currentClientJwt() {
+        String id = activeKeyId;
+        if (id != null && !id.isEmpty()) {
+            String jwt = keys.prefsFor(id).jwt();
+            if (Jwt.isUsableClientJwt(jwt)) return jwt;
+        }
+        String jwt = secrets.get(SecretStore.CLIENT_JWT);
+        if (Jwt.isUsableClientJwt(jwt)) return jwt;
+        for (ApiKeyManager.Entry e : keys.enabled()) {
+            String j = keys.prefsFor(e.id).jwt();
+            if (Jwt.isUsableClientJwt(j)) return j;
+        }
+        return null;
+    }
+
     public void providers(String locationId, boolean bestAvailable, ProvidersCallback cb) {
         worker.post(() -> {
-            String jwt = secrets.get(SecretStore.CLIENT_JWT);
+            // API-key mode keeps one JWT per key; any usable one lists the providers
+            String jwt = currentClientJwt();
             if (!Jwt.isUsableClientJwt(jwt)) {
+                jwt = ensureCredentialOnWorker(false);
+            }
+            if (jwt == null) {
                 main.post(() -> cb.done(Collections.emptyList(), "not_signed_in"));
                 return;
             }
@@ -420,6 +490,7 @@ public final class TunnelController {
             TunnelSession ses = TunnelSession.open(jwt, installationId(), appVersion(), logDir,
                     prefs.blockerEnabled(), prefs.singleExit(), new SessionCallbacks());
             session = ses;
+            notifyVpnHost();
             // With "avoid used IP" on, ask the SDK for a platform-assigned unique exit. On a free
             // network the platform refuses it (upgrade_required) and the SDK connects as before;
             // on UR Pro the exit is unique within the network and RotateUniqueIp applies.
@@ -429,6 +500,7 @@ public final class TunnelController {
                 } catch (SdkException ignored) {}
             }
             rotateAttempts = 0;
+            connectingSince = System.currentTimeMillis();
             b = base();
             b.status = TunnelState.Status.CONNECTING;
             b.message = "Menghubungkan…";
@@ -461,6 +533,7 @@ public final class TunnelController {
         generation.incrementAndGet();
         closeSession();
         sessionStartedAt = 0;
+        connectingSince = 0;
         speed.reset();
         publish(base().build());
     }
@@ -472,6 +545,17 @@ public final class TunnelController {
             try {
                 s.close();
             } catch (Throwable ignored) {}
+        }
+        notifyVpnHost();
+    }
+
+    private void notifyVpnHost() {
+        VpnHost h = vpnHost;
+        if (h == null) return;
+        try {
+            h.onSessionChanged(session);
+        } catch (Throwable ignored) {
+            // a VPN-leg failure never takes the session down
         }
     }
 
@@ -696,7 +780,7 @@ public final class TunnelController {
         b.providerDetailsJson = ses.providerDetails().toString();
         b.activeKeyId = activeKeyId;
         b.activeKeyLabel = activeKeyId.isEmpty() ? "" : keys.labelOf(activeKeyId);
-        String jwt = secrets.get(activeKeyId.isEmpty() ? SecretStore.CLIENT_JWT : "client_jwt:" + activeKeyId);
+        String jwt = currentClientJwt();
         b.networkName = Jwt.networkName(jwt);
         speed.update(b.rxBytes, b.txBytes, System.currentTimeMillis());
         b.downBitsPerSecond = speed.downBitsPerSecond();
@@ -728,6 +812,7 @@ public final class TunnelController {
         } else if (b.providersConnected > 0) {
             b.status = TunnelState.Status.CONNECTED;
             if (sessionStartedAt == 0) sessionStartedAt = System.currentTimeMillis();
+            connectingSince = 0;
             b.message = s.message != null && s.message.startsWith("Tidak ada IP exit") && s.exitIpCheckedAt > 0 ? s.message : "";
             if (s.exitIpCheckedAt == 0 && !exitIpCheckRunning
                     && System.currentTimeMillis() - lastExitIpAttempt > 15_000L) {
@@ -758,6 +843,7 @@ public final class TunnelController {
             b.exitIp = "";
             b.exitIpCheckedAt = 0;
             sessionStartedAt = 0;
+            if (connectingSince == 0) connectingSince = System.currentTimeMillis();
             speed.reset();
         } else if (ses.windowFailed()) {
             b.status = TunnelState.Status.CONNECTING;
@@ -816,7 +902,7 @@ public final class TunnelController {
         lastCapRead = System.currentTimeMillis();
         TunnelSession ses = session;
         if (ses == null) return;
-        String jwt = secrets.get(SecretStore.CLIENT_JWT);
+        String jwt = currentClientJwt();
         JSONObject cap = Jwt.isUsableClientJwt(jwt) ? provisioner.readDataCap(jwt) : null;
         String text = cap == null ? "" : capText(cap);
         TunnelState.Builder b = base();
@@ -900,7 +986,7 @@ public final class TunnelController {
                 locationId = d == null ? "" : Json.str(d, "location_id");
                 best = d == null || Json.str(d, "type").isEmpty() || "best_available".equals(Json.str(d, "type"));
             } catch (Exception ignored) {}
-            String jwt = secrets.get(SecretStore.CLIENT_JWT);
+            String jwt = currentClientJwt();
             if (!Jwt.isUsableClientJwt(jwt)) return;
             int maxAttempts = Math.max(1, Math.min(prefs.maxAttempts(), 20));
             String lastIp = "";
@@ -995,6 +1081,7 @@ public final class TunnelController {
         b.exitIpCheckedAt = s.exitIpCheckedAt;
         b.destinationJson = prefs.destinationJson();
         b.destinationLabel = destinationLabel(b.destinationJson);
+        b.destinationBest = destinationIsBest(b.destinationJson);
         b.pinnedProviderId = prefs.pinnedProviderId();
         b.providersConnected = s.providersConnected;
         b.providerLabel = s.providerLabel;
@@ -1030,7 +1117,23 @@ public final class TunnelController {
         b.stallReason = s.stallReason;
         b.sessionStartedAt = sessionStartedAt;
         b.providerDetailsJson = s.providerDetailsJson;
+        b.connectingSince = connectingSince;
+        b.deviceVpnActive = deviceVpnActive;
+        b.deviceVpnError = deviceVpnError;
+        b.deviceVpnEnabled = prefs.deviceVpn();
         return b;
+    }
+
+    /** Whether the destination is the network's best-available choice (no place pinned). */
+    static boolean destinationIsBest(String json) {
+        if (json == null || json.isEmpty()) return true;
+        try {
+            JSONObject d = new JSONObject(json);
+            String type = Json.str(d, "type");
+            return type.isEmpty() || "best_available".equals(type);
+        } catch (Exception e) {
+            return true;
+        }
     }
 
     static String destinationLabel(String json) {

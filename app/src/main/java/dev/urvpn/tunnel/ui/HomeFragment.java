@@ -1,8 +1,10 @@
 package dev.urvpn.tunnel.ui;
 
 import android.Manifest;
+import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.drawable.Drawable;
+import android.net.VpnService;
 import android.os.Build;
 import android.os.Bundle;
 import android.text.TextUtils;
@@ -13,6 +15,8 @@ import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
@@ -42,6 +46,7 @@ public final class HomeFragment extends Fragment implements TunnelController.Lis
     private TextView statusPill;
     private TextView sessionDuration;
     private TextView statusMessage;
+    private TextView vpnLine;
     private Button destinationButton;
     private TextView exitIp;
     private TextView exitIpFresh;
@@ -72,6 +77,22 @@ public final class HomeFragment extends Fragment implements TunnelController.Lis
     private String lastProvidersJson = "";
     private int lastHistoryStamp;
     private boolean notificationAsked;
+    private boolean stallOffered;
+
+    /** The system's VPN consent dialog; a grant is remembered by the platform. */
+    private final ActivityResultLauncher<Intent> vpnConsent =
+            registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result -> {
+                if (result.getResultCode() == android.app.Activity.RESULT_OK) {
+                    connectNow();
+                } else {
+                    new MaterialAlertDialogBuilder(requireContext())
+                            .setTitle(R.string.vpn_declined_title)
+                            .setMessage(R.string.vpn_declined_message)
+                            .setPositiveButton(R.string.vpn_declined_continue, (d, w) -> connectNow())
+                            .setNegativeButton(R.string.action_cancel, null)
+                            .show();
+                }
+            });
 
     @Nullable
     @Override
@@ -81,6 +102,7 @@ public final class HomeFragment extends Fragment implements TunnelController.Lis
         statusPill = v.findViewById(R.id.status_pill);
         sessionDuration = v.findViewById(R.id.session_duration);
         statusMessage = v.findViewById(R.id.status_message);
+        vpnLine = v.findViewById(R.id.vpn_line);
         destinationButton = v.findViewById(R.id.destination_button);
         exitIp = v.findViewById(R.id.exit_ip);
         exitIpFresh = v.findViewById(R.id.exit_ip_fresh);
@@ -129,6 +151,18 @@ public final class HomeFragment extends Fragment implements TunnelController.Lis
             TunnelService.stop(requireContext());
             return;
         }
+        // the device-wide VPN needs the platform's one-time consent
+        if (controller.prefs().deviceVpn()) {
+            try {
+                Intent prepare = VpnService.prepare(requireContext());
+                if (prepare != null) {
+                    vpnConsent.launch(prepare);
+                    return;
+                }
+            } catch (Throwable ignored) {
+                // no consent possible: connect with the app's own tunnel only
+            }
+        }
         if (Build.VERSION.SDK_INT >= 33 && !notificationAsked
                 && ContextCompat.checkSelfPermission(requireContext(), Manifest.permission.POST_NOTIFICATIONS)
                 != PackageManager.PERMISSION_GRANTED) {
@@ -136,6 +170,11 @@ public final class HomeFragment extends Fragment implements TunnelController.Lis
             requestNotificationPermission();
             return;
         }
+        connectNow();
+    }
+
+    /** Starts the tunnel and its foreground service (the VPN leg follows inside the service). */
+    private void connectNow() {
         controller.start();
         TunnelService.start(requireContext());
     }
@@ -251,6 +290,25 @@ public final class HomeFragment extends Fragment implements TunnelController.Lis
             }
         }
         statusMessage.setText(msg);
+
+        // the platform VPN leg: up, down, or an explanation why it could not start
+        String vpnText;
+        if (!s.deviceVpnError.isEmpty()) vpnText = getString(R.string.vpn_status_error, s.deviceVpnError);
+        else if (s.deviceVpnActive) vpnText = getString(R.string.vpn_status_active);
+        else if (s.isBusy() || s.isConnected()) vpnText = getString(R.string.vpn_status_inactive);
+        else vpnText = "";
+        vpnLine.setText(vpnText);
+        vpnLine.setVisibility(vpnText.isEmpty() ? View.GONE : View.VISIBLE);
+
+        // a chosen place that still has nothing responding after a while: offer the fallback
+        if (s.status == TunnelState.Status.CONNECTING && !s.destinationBest && s.connectingSince > 0
+                && System.currentTimeMillis() - s.connectingSince > 45_000 && !stallOffered) {
+            stallOffered = true;
+            offerFallbackToBest(s);
+        } else if (s.status != TunnelState.Status.CONNECTING) {
+            stallOffered = false;
+        }
+
         sessionDuration.setText(s.sessionStartedAt > 0
                 ? getString(R.string.dash_session) + " " + Format.duration(System.currentTimeMillis() - s.sessionStartedAt)
                 : "");
@@ -331,6 +389,17 @@ public final class HomeFragment extends Fragment implements TunnelController.Lis
         }
 
         renderHistory();
+    }
+
+    /** Offers "best available" when the chosen country/city has not produced a provider. */
+    private void offerFallbackToBest(TunnelState s) {
+        new MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.location_stall_title)
+                .setMessage(getString(R.string.location_stall_message, s.destinationLabel))
+                .setPositiveButton(R.string.location_stall_fallback, (d, w) -> controller.setDestination(
+                        LocationsFragment.destinationJson("best_available", "", "", "", "", "", ""), ""))
+                .setNegativeButton(R.string.action_keep_waiting, null)
+                .show();
     }
 
     private String credentialLabel(TunnelState s) {

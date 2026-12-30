@@ -35,7 +35,13 @@ jobs:
           api-level: 30
           arch: x86_64
           force-emulator-run: true
-          script: ./gradlew connectedDebugAndroidTest --stacktrace --no-daemon
+          script: |
+            # pre-grant the platform's VPN consent so the VpnService tests can establish a TUN
+            adb wait-for-device shell 'until [ -n "$(getprop sys.boot_completed)" ]; do sleep 2; done'
+            adb shell cmd appops set dev.urvpn.tunnel.debug android:activate_vpn_service allow
+            adb shell cmd appops set dev.urvpn.tunnel.debug android:activate_platform_vpn_service allow || true
+            adb shell cmd appops get dev.urvpn.tunnel.debug android:activate_vpn_service
+            ./gradlew connectedDebugAndroidTest --stacktrace --no-daemon
       - uses: actions/upload-artifact@v4
         if: always()
         continue-on-error: true

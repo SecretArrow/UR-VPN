@@ -465,6 +465,73 @@ final class TunnelSession {
         }
     }
 
+    // ------------------------------------------------------------------ platform VPN (TUN)
+
+    /** The address the TUN interface should carry (the SDK adapts it to the phone's subnets). */
+    String tunnelLocalAddress() {
+        try {
+            String a = device.getTunnelLocalAddress();
+            return a == null ? "" : a;
+        } catch (Throwable t) {
+            return "";
+        }
+    }
+
+    String tunnelLocalAddressIpv6() {
+        try {
+            String a = device.getTunnelLocalAddressIpv6();
+            return a == null ? "" : a;
+        } catch (Throwable t) {
+            return "";
+        }
+    }
+
+    /** The plain-DNS addresses the TUN should use; the SDK's resolver sits behind them. */
+    List<String> tunnelDnsAddresses(boolean ipv6) {
+        try {
+            com.bringyour.sdk.StringList l = ipv6
+                    ? device.getTunnelDnsAddressesIpv6() : device.getTunnelDnsAddressesIpv4();
+            int n = l == null ? 0 : (int) l.len();
+            List<String> out = new ArrayList<>(Math.max(1, n));
+            for (int i = 0; i < n; i++) {
+                String a = l.get(i);
+                if (a != null && !a.isEmpty()) out.add(a);
+            }
+            return out;
+        } catch (Throwable t) {
+            return new ArrayList<>();
+        }
+    }
+
+    /** Tells the SDK the system tunnel (the VpnService interface) is up / down. */
+    void setTunnelStarted(boolean on) {
+        call(() -> device.setTunnelStarted(on));
+    }
+
+    /** Sends one TUN packet into the network (the SDK NATs the flow through the exits). */
+    boolean sendPacket(byte[] packet, int len) {
+        if (packet == null || len <= 0 || len > packet.length) return false;
+        try {
+            return device.sendPacket(packet, len);
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    /** Registers the TUN return path; the packets the network sends back arrive on it. */
+    Sub addReceivePacket(com.bringyour.sdk.ReceivePacket listener) throws SdkException {
+        try {
+            Sub sub = device.addReceivePacket(listener);
+            if (sub == null) throw new SdkException("receive path tidak tersedia");
+            subs.add(sub);
+            return sub;
+        } catch (SdkException e) {
+            throw e;
+        } catch (Throwable t) {
+            throw new SdkException("receive path gagal: " + safe(t), t);
+        }
+    }
+
     /** One connected provider with every detail the SDK reports, for the dashboard. */
     static JSONObject providerDetail(ConnectedProviderLocation l) {
         JSONObject o = new JSONObject();

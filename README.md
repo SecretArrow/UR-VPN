@@ -3,14 +3,18 @@
 Repo: `SecretArrow/UR-VPN`. CI/CD: GitHub Actions (`ci.yml`, `e2e.yml`, `release.yml`).
 
 Aplikasi Android **100% native Java** (tanpa WebView/JS di mana pun) yang menanamkan *URnetwork SDK*
-(gomobile AAR, `com.bringyour.sdk`) untuk membuat **tunnel in-app**: trafik aplikasi ini — termasuk
-permintaan di tab **URL** — keluar melalui jaringan URnetwork dengan IP exit yang bisa Anda pilih
-negara/wilayah/kota/provider-nya.
+(gomobile AAR, `com.bringyour.sdk`) sebagai **VPN Android sungguhan** (`VpnService` + antarmuka TUN):
+semua aplikasi di ponsel — bukan hanya app ini — keluar melalui jaringan URnetwork dengan IP exit yang
+bisa Anda pilih negara/wilayah/kota/provider-nya, lengkap dengan ikon kunci VPN, entri di
+Pengaturan → VPN, dukungan *Always-on VPN*, dan *kill switch* bawaan (saat VPN aktif, trafik publik
+yang tidak lewat tunnel tidak akan keluar). Jaringan lokal (router, printer, cast) tetap langsung
+sesuai daftar eksklusi resmi SDK; trafik app sendiri dikeluarkan dari TUN agar koneksi SDK tidak
+berputar ke dalam tunnel.
 
-> Status build (2026-12-29): **APK debug berhasil dibangun** (`gradlew assembleDebug`) dan **40 unit test
-> lulus**. AAR SDK (`app/libs/URnetworkSdk.aar`, 3 ABI) sudah disertakan, dibangun dari `github.com/urnetwork/sdk`
-> hari itu; `io.ur:urnetwork-android` memang belum diterbitkan di Maven Central. Untuk membangun ulang AAR:
-> `scripts/build-aar.sh`.
+> Status build (2026-12-31, v1.2.0): semua build/test/jalan lewat **GitHub Actions** (unit + lint + debug,
+> instrumented di emulator, rilis APK bertanda tangan per ABI). AAR SDK (`app/libs/URnetworkSdk.aar`, 3 ABI)
+> disertakan, dibangun dari `github.com/urnetwork/sdk`; `io.ur:urnetwork-android` belum diterbitkan di
+> Maven Central. Membangun ulang AAR: `scripts/build-aar.sh`.
 
 ## Fitur
 
@@ -19,7 +23,8 @@ negara/wilayah/kota/provider-nya.
 | **Dashboard lengkap** | Status, durasi sesi, grafik kecepatan (turun/naik, ~2 menit rolling), kualitas & antrean dari SDK, total RX/TX, **detail tiap server**: negara + bendera, kota/wilayah, ID, label keluarga IP (v4/v6/dual), lama terhubung, rute (langsung/via extender), komposisi jendela (IPv6/UDP), statistik blokir, riwayat IP terakhir. |
 | **Multi API key + rotasi** | Tambah banyak key (nama bebas), pilih dengan **checkbox**: satu key dipakai langsung; beberapa key dicentang → **round-robin** per koneksi / per "IP baru". Semua key tersimpan terenkripsi (Keystore). |
 | **Latar belakang + notifikasi** | Foreground service (`dataSync|specialUse`) dengan notifikasi status live: IP exit, ▼/▲ kecepatan, durasi, aksi **Putuskan** & **IP baru** langsung dari notifikasi. Izin notifikasi mengikuti alur runtime 3-langkah. |
-| Tunnel in-app (tanpa VpnService) | Hanya trafik app ini yang lewat URnetwork; aplikasi lain tidak terpengaruh. Tidak butuh izin selain `INTERNET`. |
+| **VPN perangkat penuh (VpnService)** | Ikon kunci VPN di status bar, terdaftar di Pengaturan → VPN, *Always-on VPN* didukung. Paket TUN dikonfigurasi dari SDK (`tunnelLocalAddress`, DNS mask, MTU 1280, route capture) dan dijembatani dua arah: TUN → `DeviceLocal.sendPacket` → NAT SDK → exit provider, dan balasan → listener `ReceivePacket` → TUN. Bisa dimatikan per-app di Pengaturan (mode in-app). |
+| Kill switch | Selama TUN aktif, trafik publik hanya bisa lewat tunnel: window provider hilang = aplikasi lain gagal terhubung (fail-closed), bukan bocor ke IP asli. |
 | **Mode aman terkunci** | Mode berbagi koneksi (provider) **selalu mati**, jalur *direct* (bocor IP asli) **selalu mati**, enkripsi post-quantum **selalu on**. Dicek setiap detik; gagal → koneksi diputus. |
 | Pilih lokasi | Negara / wilayah / kota (115 negara saat pengujian) + **provider (node exit)** spesifik. |
 | **Hindari IP yang sudah dipakai** | Setelah terhubung, app membaca IP exit lewat tunnel. Jika IP ada di riwayat → pindah ke provider lain (maks. N percobaan). Pada network UR Pro, fitur *Unique IP* asli SDK ikut diaktifkan (`RotateUniqueIp`). |
@@ -34,9 +39,10 @@ negara/wilayah/kota/provider-nya.
 ```
 urvpn-android/
 ├─ app/src/main/java/dev/urvpn/tunnel/
-│  ├─ core/      TunnelController (orkestrator), TunnelSession (SDK), Provisioner (API),
-│  │             TunnelHttp (HTTP/1.1 lewat socket tunnel), UrlPolicy, FreshIpPolicy, ExitIpHistory,
-│  │             SecretStore (Keystore), Jwt, BytesFormat, LocationEntry/ProviderEntry
+│  ├─ core/      TunnelController (orkestrator), TunnelSession (SDK), TunnelService (VpnService),
+│  │             VpnTunBridge (TUN ⇄ sendPacket/receivePacket), VpnTunConfig (konfigurasi TUN SDK),
+│  │             Provisioner (API), TunnelHttp (HTTP/1.1 lewat socket tunnel), UrlPolicy,
+│  │             FreshIpPolicy, ExitIpHistory, SecretStore (Keystore), Jwt, LocationEntry/ProviderEntry
 │  ├─ ui/FetchFragment  tab URL native (uji akses URL lewat tunnel)
 │  ├─ ui/        MainActivity, HomeFragment, LocationsFragment, FetchFragment, SettingsFragment
 │  └─ UrVpnApp   crash handler

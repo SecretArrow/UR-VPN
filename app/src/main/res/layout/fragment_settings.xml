@@ -231,6 +231,19 @@
                     android:textAppearance="@style/TextAppearance.Material3.TitleMedium" />
 
                 <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/opt_device_vpn"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_s"
+                    android:text="@string/opt_device_vpn" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/opt_device_vpn_help"
+                    android:textAppearance="@style/Widget.UrVpn.Label" />
+
+                <com.google.android.material.materialswitch.MaterialSwitch
                     android:id="@+id/opt_avoid_used_ip"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"

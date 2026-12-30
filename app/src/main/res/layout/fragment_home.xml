@@ -58,6 +58,14 @@
                     android:text="@string/hint_tap_connect"
                     android:textAppearance="@style/Widget.UrVpn.Value" />
 
+                <TextView
+                    android:id="@+id/vpn_line"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_xs"
+                    android:textAppearance="@style/Widget.UrVpn.Label"
+                    android:visibility="gone" />
+
                 <View
                     android:layout_width="match_parent"
                     android:layout_height="1dp"

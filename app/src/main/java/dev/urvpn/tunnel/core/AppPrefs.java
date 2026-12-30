@@ -52,6 +52,10 @@ public final class AppPrefs {
     public boolean singleExit() { return p.getBoolean("single_exit", true); }
     public void singleExit(boolean v) { p.edit().putBoolean("single_exit", v).apply(); }
 
+    /** The device-wide Android VPN (VpnService): every app's traffic through the tunnel. */
+    public boolean deviceVpn() { return p.getBoolean("device_vpn", true); }
+    public void deviceVpn(boolean v) { p.edit().putBoolean("device_vpn", v).apply(); }
+
     /** Allow fetch to reach literal private/loopback addresses (off by default). */
     public boolean allowPrivateTargets() { return p.getBoolean("allow_private", false); }
     public void allowPrivateTargets(boolean v) { p.edit().putBoolean("allow_private", v).apply(); }

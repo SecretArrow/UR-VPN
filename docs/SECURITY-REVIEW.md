@@ -64,4 +64,7 @@ dan struktur API, bukan memeriksa setiap baris SDK.
 | Enkripsi | `PostQuantumEncryption = true` selalu. |
 | Kunci di APK | Tidak ada kunci di source/APK. Mode token server (disarankan) menyimpan key di server Anda; mode API key menyimpannya terenkripsi Android Keystore setelah dimasukkan manual. |
 | Fetch URL disalahgunakan | Semua permintaan lewat `UrlPolicy`: hanya http(s) publik, alamat privat/loopback/metadata ditolak, redirect dibatasi, body berbatas; *fail-closed* tanpa tunnel. Tidak ada WebView/JS di aplikasi. |
+| Loop TUN (self-routing) | Trafik app ini sendiri dikeluarkan dari TUN (`addDisallowedApplication`, kedua varian build), sehingga koneksi SDK ke jaringan URnetwork tidak pernah berputar masuk kembali ke antarmuka VPN. |
+| Kebocoran IPv6 | TUN membawa alamat + rute v6 (SDK menangani AAAA: bila tak ada exit v6, jawaban AAAA kosong agar app tidak blackhole) — tidak ada jalur bocor melewati VPN saat TUN aktif. |
+| Jaringan lokal terekspos | Daftar eksklusi resmi SDK (RFC1918, 100.64/10, link-local, multicast): router/printer/cast tetap langsung — keputusan desain SDK yang sama di semua app URnetwork. |
 | Backup membawa rahasia | `allowBackup=false` + aturan eksklusi untuk prefs/file/database. |

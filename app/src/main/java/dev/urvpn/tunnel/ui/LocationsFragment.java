@@ -129,7 +129,8 @@ public final class LocationsFragment extends Fragment {
                 labels.add(p.flagEmoji() + " " + p.label() + speed);
             }
             String message = getString(R.string.provider_pick_message);
-            if (err != null) message += "\n" + getString(R.string.providers_error, err);
+            String error = providerErrorText(err);
+            if (error != null) message += "\n" + error;
             new MaterialAlertDialogBuilder(requireContext())
                     .setTitle(R.string.provider_pick_title)
                     .setMessage(message)
@@ -144,6 +145,14 @@ public final class LocationsFragment extends Fragment {
                     .setNegativeButton(R.string.action_cancel, null)
                     .show();
         });
+    }
+
+    /** The provider dialog's error line, in the user's language; null when there was none. */
+    private String providerErrorText(String err) {
+        if (err == null) return null;
+        if ("not_signed_in".equals(err)) return getString(R.string.locations_need_login);
+        if ("upgrade_required".equals(err)) return getString(R.string.providers_error_upgrade);
+        return getString(R.string.providers_error, err);
     }
 
     private static JSONObject toJson(String s) {

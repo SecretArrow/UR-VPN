@@ -15,7 +15,7 @@
     <string name="status_client_limit">Batas client</string>
     <string name="status_signed_out">Belum masuk</string>
     <string name="status_error">Kesalahan</string>
-    <string name="hint_tap_connect">Tekan Hubungkan untuk membuat tunnel. Hanya trafik aplikasi ini (termasuk uji URL di tab URL) yang melewati URnetwork.</string>
+    <string name="hint_tap_connect">Tekan Hubungkan untuk membuat tunnel. Semua aplikasi melewati URnetwork lewat VPN perangkat (ikon kunci di status bar).</string>
     <string name="label_destination">Tujuan</string>
     <string name="destination_best_available">Terbaik tersedia</string>
     <string name="label_exit_ip">IP exit</string>
@@ -38,7 +38,7 @@
     <string name="label_received">Diterima</string>
     <string name="label_sent">Dikirim</string>
     <string name="data_cap_unknown">Batas data: memeriksa…</string>
-    <string name="home_footnote">Tunnel ini bersifat in-app (tanpa VpnService): aplikasi lain di ponsel tidak terpengaruh dan koneksi Anda tidak pernah dibagikan ke jaringan URnetwork.</string>
+    <string name="home_footnote">VPN Android tingkat perangkat mengalirkan semua aplikasi lewat URnetwork; jaringan lokal tetap langsung dan koneksi Anda tidak pernah dibagikan ke jaringan URnetwork.</string>
     <string name="providers_count">%1$d provider terhubung</string>
     <string name="client_limit_retry">Coba lagi pukul %1$s UTC</string>
 
@@ -184,4 +184,19 @@
     <string name="dash_history_title">Riwayat IP (%1$d)</string>
     <string name="notif_permission_rationale">Notifikasi diperlukan agar tunnel tetap berjalan di latar belakang dengan statusnya. Izinkan notifikasi untuk melanjutkan.</string>
     <string name="notif_permission_settings">Buka pengaturan</string>
+    <!-- Device-wide VPN (VpnService) -->
+    <string name="vpn_status_active">VPN perangkat aktif — semua aplikasi lewat tunnel (ikon kunci di status bar).</string>
+    <string name="vpn_status_inactive">VPN perangkat nonaktif — hanya aplikasi ini yang melewati tunnel.</string>
+    <string name="vpn_status_error">VPN perangkat bermasalah: %1$s</string>
+    <string name="vpn_declined_title">Izin VPN belum diberikan</string>
+    <string name="vpn_declined_message">Tanpa izin VPN, hanya aplikasi ini yang bisa melewati tunnel. Hubungkan tanpa VPN perangkat?</string>
+    <string name="vpn_declined_continue">Hubungkan (mode aplikasi)</string>
+    <string name="location_stall_title">Lokasi belum terhubung</string>
+    <string name="location_stall_message">Belum ada provider yang merespons di %1$s setelah beberapa lama. Pakai lokasi terbaik yang tersedia?</string>
+    <string name="location_stall_fallback">Pakai terbaik tersedia</string>
+    <string name="action_keep_waiting">Tetap tunggu</string>
+    <string name="opt_device_vpn">VPN seluruh perangkat (Android VPN)</string>
+    <string name="opt_device_vpn_help">Semua aplikasi dialirkan lewat tunnel dan Android menampilkan ikon kunci VPN. Berlaku pada koneksi berikutnya. Jaringan lokal (router, printer, cast) tetap langsung.</string>
+    <string name="providers_error_upgrade">Lokasi ini hanya tersedia di paket berbayar URnetwork. Pilih lokasi lain atau "Terbaik tersedia".</string>
+    <string name="notif_device_vpn">VPN</string>
 </resources>

@@ -1,11 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  UR VPN - in-app tunnel only.
-  * The SDK routes the app's own traffic through URnetwork without VpnService and without root.
-  * The tunnel runs in a foreground service (dataSync|specialUse) with a status notification;
-    it carries no tunnel of its own and is not exported.
-  * No VpnService, no BIND_VPN_SERVICE: this app never claims the device VPN slot and never
-    shares the device's connection.
+  UR VPN - a real Android VPN.
+  * The tunnel is a VpnService: with the device-wide VPN on (default), every app's traffic is
+    routed through the URnetwork tunnel via a TUN interface the URnetwork SDK drives. The app
+    itself stays outside the TUN, so the SDK's own connections never loop through it.
+  * The local network (the router, printers, casting) stays outside the tunnel, on the SDK's
+    own exclusion list — the same list every URnetwork app uses.
+  * The device never provides: sharing is disabled and verified continuously.
   * Nothing is backed up or transferred between devices (see xml/backup_rules.xml and
     xml/data_extraction_rules.xml): the client JWT, the API key and the IP history stay here.
 -->
@@ -41,10 +42,20 @@
             </intent-filter>
         </activity>
 
+        <!-- The platform VPN: the system binds this service, shows the key icon and lists the
+             app under Settings > VPN. The BIND_VPN_SERVICE permission lets only the system
+             bind it; Always-on VPN is supported. -->
         <service
             android:name=".core.TunnelService"
             android:exported="false"
-            android:foregroundServiceType="dataSync|specialUse">
+            android:foregroundServiceType="dataSync|specialUse"
+            android:permission="android.permission.BIND_VPN_SERVICE">
+            <intent-filter>
+                <action android:name="android.net.VpnService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.net.VpnService.SUPPORTS_ALWAYS_ON"
+                android:value="true" />
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="The user keeps a URnetwork tunnel running in the background and its status notification; it must not be stopped by a dataSync timeout." />

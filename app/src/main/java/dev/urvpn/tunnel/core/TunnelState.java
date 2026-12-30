@@ -25,6 +25,7 @@ public final class TunnelState {
     public final long exitIpCheckedAt;     // unix millis, 0 when never
     public final String destinationJson;   // the selected country/region/city or best available
     public final String destinationLabel;
+    public final boolean destinationBest;  // true when the destination is best-available
     public final String pinnedProviderId;  // "" when the location's best provider is used
     public final int providersConnected;
     public final String providerLabel;     // "Jakarta, Indonesia · 2 provider"
@@ -63,6 +64,10 @@ public final class TunnelState {
     public final String stallReason;
     public final long sessionStartedAt;
     public final String providerDetailsJson;
+    public final boolean deviceVpnActive;  // the platform TUN interface is up (all apps tunneled)
+    public final boolean deviceVpnEnabled; // the device-wide VPN is switched on in Settings
+    public final String deviceVpnError;    // "" or why the TUN could not be established
+    public final long connectingSince;     // unix millis while CONNECTING, 0 otherwise
     public final long updatedAt;
 
     private TunnelState(Builder b) {
@@ -75,6 +80,7 @@ public final class TunnelState {
         this.exitIpCheckedAt = b.exitIpCheckedAt;
         this.destinationJson = b.destinationJson;
         this.destinationLabel = b.destinationLabel;
+        this.destinationBest = b.destinationBest;
         this.pinnedProviderId = b.pinnedProviderId;
         this.providersConnected = b.providersConnected;
         this.providerLabel = b.providerLabel;
@@ -113,6 +119,10 @@ public final class TunnelState {
         this.stallReason = b.stallReason;
         this.sessionStartedAt = b.sessionStartedAt;
         this.providerDetailsJson = b.providerDetailsJson;
+        this.deviceVpnActive = b.deviceVpnActive;
+        this.deviceVpnEnabled = b.deviceVpnEnabled;
+        this.deviceVpnError = b.deviceVpnError;
+        this.connectingSince = b.connectingSince;
         this.updatedAt = System.currentTimeMillis();
     }
 
@@ -184,6 +194,10 @@ public final class TunnelState {
                     .put("providers_v6only", providersV6Only)
                     .put("stall_reason", stallReason)
                     .put("session_started_at", sessionStartedAt)
+                    .put("device_vpn_active", deviceVpnActive)
+                    .put("device_vpn_enabled", deviceVpnEnabled)
+                    .put("device_vpn_error", deviceVpnError)
+                    .put("connecting_since", connectingSince)
                     .put("updated_at", updatedAt);
             if (!destinationJson.isEmpty()) {
                 try { o.put("destination", new JSONObject(destinationJson)); } catch (Exception ignored) {}
@@ -207,6 +221,7 @@ public final class TunnelState {
         long exitIpCheckedAt;
         String destinationJson = "";
         String destinationLabel = "";
+        boolean destinationBest = true;
         String pinnedProviderId = "";
         int providersConnected;
         String providerLabel = "";
@@ -245,6 +260,10 @@ public final class TunnelState {
         String stallReason = "";
         long sessionStartedAt;
         String providerDetailsJson = "";
+        boolean deviceVpnActive;
+        boolean deviceVpnEnabled = true;
+        String deviceVpnError = "";
+        long connectingSince;
 
         TunnelState build() {
             return new TunnelState(this);

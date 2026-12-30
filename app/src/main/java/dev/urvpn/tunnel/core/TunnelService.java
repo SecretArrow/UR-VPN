@@ -4,11 +4,11 @@ import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
-import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.pm.ServiceInfo;
+import android.net.VpnService;
 import android.os.Build;
 import android.os.Handler;
 import android.os.IBinder;
@@ -18,16 +18,23 @@ import androidx.core.app.NotificationCompat;
 import androidx.core.app.NotificationManagerCompat;
 import androidx.core.content.ContextCompat;
 
+import java.util.Arrays;
+
 import dev.urvpn.tunnel.R;
 import dev.urvpn.tunnel.ui.MainActivity;
 
 /**
- * The foreground service that keeps the tunnel alive in the background and shows a persistent
- * notification with the live status: connection state, exit IP, and the measured down/up rate.
- * It owns no tunnel of its own: the device lives in {@link TunnelController}, which outlives
- * screens; this service only reports it and offers Disconnect / New IP actions.
+ * The foreground service that keeps the tunnel alive in the background, shows a persistent
+ * notification with the live status, and — while the device-wide VPN is switched on — carries
+ * every app's traffic through the tunnel as a real Android VPN (VpnService + TUN).
+ *
+ * The tunnel's device itself lives in {@link TunnelController}, which outlives screens; this
+ * service reports it, offers Disconnect / New IP actions, and bridges the platform TUN:
+ * packets from the phone's apps go into the SDK (which NATs them through the exit providers)
+ * and the packets the network returns go back into the TUN. The app's own traffic stays
+ * outside the TUN, so the SDK's connections can never loop through the interface.
  */
-public final class TunnelService extends Service {
+public final class TunnelService extends VpnService {
     public static final String CHANNEL_ID = "tunnel_status";
     public static final int NOTIFICATION_ID = 41;
     public static final String ACTION_STOP = "dev.urvpn.tunnel.action.STOP";
@@ -42,15 +49,28 @@ public final class TunnelService extends Service {
         }
     };
 
+    /** The controller tells this service whenever its session changes; see startVpn/stopVpn. */
+    private final TunnelController.VpnHost vpnHost = session -> {
+        // called on the controller's worker thread
+        try {
+            applySession(session);
+        } catch (Throwable ignored) {
+            // the VPN leg is best effort on top of the session, never the other way round
+        }
+    };
+
     private final Handler main = new Handler(Looper.getMainLooper());
     private TunnelController controller;
+    private VpnTunBridge vpn;
     private boolean watching;
     private int lastSpeedSampleAt;
     private final StringBuilder lastLine = new StringBuilder();
 
     @Override
     public IBinder onBind(Intent intent) {
-        return null;
+        // VpnService.onBind answers the system's bind for the VPN interface; anything else is
+        // not supported (the app uses startService for its own control actions).
+        return super.onBind(intent);
     }
 
     @Override
@@ -60,6 +80,7 @@ public final class TunnelService extends Service {
         createChannel();
         startInForeground(buildNotification(controller.state()), true);
         controller.addListener(listener);
+        controller.setVpnHost(vpnHost);
         watching = true;
     }
 
@@ -68,11 +89,21 @@ public final class TunnelService extends Service {
         String action = intent == null ? null : intent.getAction();
         if (ACTION_STOP.equals(action)) {
             controller.stop();
+            stopVpn();
             stopSelf();
             return START_NOT_STICKY;
         }
         if (ACTION_ROTATE.equals(action)) {
             controller.rotate();
+        }
+        boolean systemVpnStart = VpnService.SERVICE_INTERFACE.equals(action);
+        if (systemVpnStart) {
+            // Always-on / the system (re)started the VPN itself: bring the tunnel back too
+            TunnelState s = controller.state();
+            if (!s.isBusy() && !s.isConnected()) controller.start();
+        }
+        if (intent != null && (controller.prefs().deviceVpn() || systemVpnStart)) {
+            startVpn();
         }
         return START_STICKY;
     }
@@ -83,18 +114,83 @@ public final class TunnelService extends Service {
         super.onTaskRemoved(rootIntent);
     }
 
+    /** The user revoked the VPN in the system settings (or another VPN took the slot). */
+    @Override
+    public void onRevoke() {
+        stopVpn();
+        controller.stop();
+        stopSelf();
+    }
+
     @Override
     public void onDestroy() {
-        if (watching && controller != null) controller.removeListener(listener);
+        if (watching && controller != null) {
+            controller.removeListener(listener);
+            controller.setVpnHost(null);
+        }
         watching = false;
+        stopVpn();
         super.onDestroy();
     }
 
     /** Android 14+ demands the service stops shortly after the platform raises a timeout. */
     @Override
     public void onTimeout(int startId) {
+        stopVpn();
         stopSelf();
     }
+
+    // ------------------------------------------------------------------ platform VPN (TUN)
+
+    /** Establishes the TUN interface when the user wants the device-wide VPN. */
+    private void startVpn() {
+        if (vpn != null && vpn.isUp()) return;
+        VpnTunBridge bridge = new VpnTunBridge(this, Arrays.asList("dev.urvpn.tunnel", "dev.urvpn.tunnel.debug"));
+        try {
+            bridge.start(VpnTunConfig.defaults());
+            vpn = bridge;
+            // a session may already run (the connect path starts the service and controller
+            // together): attach its packet paths right away
+            TunnelSession session = controller.currentSession();
+            if (session != null) bridge.applySession(session);
+            controller.setDeviceVpnActive(true);
+        } catch (Throwable t) {
+            bridge.stop();
+            vpn = null;
+            controller.setDeviceVpnActive(false);
+            TunnelState s = controller.state();
+            if (s.isBusy() || s.isConnected()) {
+                // the tunnel itself still runs (in-app mode); the message says what is missing
+                controller.vpnError("VPN perangkat gagal dimulai: " + safeVpnError(t)
+                        + " — tunnel berjalan dalam aplikasi saja");
+            }
+        }
+    }
+
+    private void stopVpn() {
+        VpnTunBridge b = vpn;
+        vpn = null;
+        if (b != null) {
+            try {
+                b.stop();
+            } catch (Throwable ignored) {}
+        }
+        if (controller != null) controller.setDeviceVpnActive(false);
+    }
+
+    private void applySession(TunnelSession session) {
+        VpnTunBridge b = vpn;
+        if (b != null) b.applySession(session);
+    }
+
+    private static String safeVpnError(Throwable t) {
+        if (t == null) return "tidak diketahui";
+        String m = t.getMessage();
+        if (m == null || m.isEmpty()) m = t.getClass().getSimpleName();
+        return m;
+    }
+
+    // ------------------------------------------------------------------ notification
 
     private void startInForeground(Notification notification, boolean first) {
         try {
@@ -144,6 +240,7 @@ public final class TunnelService extends Service {
             title = getString(R.string.notif_connected_title, s.destinationLabel);
             StringBuilder b = new StringBuilder();
             b.append(getString(R.string.notif_exit_ip, s.exitIp.isEmpty() ? "…" : s.exitIp));
+            if (s.deviceVpnActive) b.append(" · ").append(getString(R.string.notif_device_vpn));
             if (s.exitIpCheckedAt > 0 && !s.exitIpFresh) b.append(" · ").append(getString(R.string.used_ip));
             b.append('\n').append(getString(R.string.notif_speed,
                     Format.bitsPerSecond(s.downBitsPerSecond), Format.bitsPerSecond(s.upBitsPerSecond)));
