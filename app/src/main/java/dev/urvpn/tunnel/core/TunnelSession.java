@@ -470,7 +470,7 @@ final class TunnelSession {
     /** The address the TUN interface should carry (the SDK adapts it to the phone's subnets). */
     String tunnelLocalAddress() {
         try {
-            String a = device.getTunnelLocalAddress();
+            String a = device.tunnelLocalAddress();
             return a == null ? "" : a;
         } catch (Throwable t) {
             return "";
@@ -479,7 +479,7 @@ final class TunnelSession {
 
     String tunnelLocalAddressIpv6() {
         try {
-            String a = device.getTunnelLocalAddressIpv6();
+            String a = device.tunnelLocalAddressIpv6();
             return a == null ? "" : a;
         } catch (Throwable t) {
             return "";
@@ -490,7 +490,7 @@ final class TunnelSession {
     List<String> tunnelDnsAddresses(boolean ipv6) {
         try {
             com.bringyour.sdk.StringList l = ipv6
-                    ? device.getTunnelDnsAddressesIpv6() : device.getTunnelDnsAddressesIpv4();
+                    ? device.tunnelDnsAddressesIpv6() : device.tunnelDnsAddressesIpv4();
             int n = l == null ? 0 : (int) l.len();
             List<String> out = new ArrayList<>(Math.max(1, n));
             for (int i = 0; i < n; i++) {

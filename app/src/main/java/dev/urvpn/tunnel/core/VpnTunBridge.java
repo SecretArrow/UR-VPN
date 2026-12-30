@@ -109,7 +109,8 @@ final class VpnTunBridge {
     }
 
     private void establish(VpnTunConfig config) throws IOException {
-        VpnService.Builder b = new VpnService.Builder();
+        // Builder is an inner class of the service: it must be created on this service instance
+        VpnService.Builder b = service.new Builder();
         b.setSession("UR VPN");
         b.setMtu(config.mtu);
         b.setMetered(false);
