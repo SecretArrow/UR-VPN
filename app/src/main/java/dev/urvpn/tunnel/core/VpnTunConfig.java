@@ -69,9 +69,9 @@ public final class VpnTunConfig {
         String addr6 = session == null ? "" : session.tunnelLocalAddressIpv6();
         if (addr6 == null || addr6.isEmpty()) addr6 = DEFAULT_ADDRESS_V6;
         List<String> dns4 = session == null ? null : session.tunnelDnsAddresses(false);
-        if (dns4 == null || dns4.isEmpty()) dns4 = listOf(Sdk.getDefaultTunnelDnsAddressIpv4(), DEFAULT_DNS_V4);
+        if (dns4 == null || dns4.isEmpty()) dns4 = defaultDns(false);
         List<String> dns6 = session == null ? null : session.tunnelDnsAddresses(true);
-        if (dns6 == null || dns6.isEmpty()) dns6 = listOf(Sdk.getDefaultTunnelDnsAddressIpv6(), DEFAULT_DNS_V6);
+        if (dns6 == null || dns6.isEmpty()) dns6 = defaultDns(true);
         return new VpnTunConfig(addr4, addr6, dns4, dns6, captureRoutes(false), captureRoutes(true), defaultMtu());
     }
 
@@ -80,18 +80,23 @@ public final class VpnTunConfig {
         return fromSession(null);
     }
 
-    /** "1.2.3.0/24" -> {"1.2.3.0", "24"}, or null when the string is not a prefix. */
+    /** "1.2.3.0/24" -> {"1.2.3.0", "24"}, or null when the string is not a prefix of its family. */
     static String[] splitPrefix(String route) {
         if (route == null) return null;
         int cut = route.lastIndexOf('/');
         if (cut <= 0 || cut == route.length() - 1) return null;
+        String address = route.substring(0, cut);
         try {
             int prefix = Integer.parseInt(route.substring(cut + 1));
-            if (prefix < 0 || prefix > 128) return null;
-            return new String[]{route.substring(0, cut), String.valueOf(prefix)};
+            if (prefix < 0 || prefix > maxPrefix(address)) return null;
+            return new String[]{address, String.valueOf(prefix)};
         } catch (NumberFormatException e) {
             return null;
         }
+    }
+
+    private static int maxPrefix(String address) {
+        return address.contains(":") ? 128 : 32;
     }
 
     /** The routes the TUN captures: the SDK's list, or the exact complement of the exclusions. */
@@ -110,7 +115,7 @@ public final class VpnTunConfig {
             // a device without the native SDK: the complement below is the same list
         }
         if (out.isEmpty()) {
-            out = complementOf(ipv6 ? EXCLUDED_V6 : EXCLUDED_V4, ipv6 ? "::" : "0.0.0.0", ipv6 ? 128 : 32);
+            out = complementOf(ipv6 ? EXCLUDED_V6 : EXCLUDED_V4, ipv6 ? "::" : "0.0.0.0");
         }
         return out;
     }
@@ -119,9 +124,9 @@ public final class VpnTunConfig {
      * Everything in all/0 except the excluded prefixes, as the fewest aligned prefixes — the
      * same algorithm the SDK runs (tunnelCaptureRoutes), kept for the no-SDK fallback.
      */
-    static List<String> complementOf(List<String> excluded, String allAddress, int allBits) {
+    static List<String> complementOf(List<String> excluded, String allAddress) {
         List<String> out = new ArrayList<>();
-        splitComplement(allAddress, allBits, excluded, out);
+        splitComplement(allAddress, 0, excluded, out);
         return out;
     }
 
@@ -263,6 +268,16 @@ public final class VpnTunConfig {
         } catch (Throwable t) {
             return DEFAULT_MTU;
         }
+    }
+
+    /** The SDK's default tunnel DNS, with the plain-constant fallback (JVM tests have no native SDK). */
+    private static List<String> defaultDns(boolean ipv6) {
+        String value = null;
+        try {
+            value = ipv6 ? Sdk.getDefaultTunnelDnsAddressIpv6() : Sdk.getDefaultTunnelDnsAddressIpv4();
+        } catch (Throwable ignored) {
+        }
+        return listOf(value, ipv6 ? DEFAULT_DNS_V6 : DEFAULT_DNS_V4);
     }
 
     private static List<String> listOf(String value, String fallback) {

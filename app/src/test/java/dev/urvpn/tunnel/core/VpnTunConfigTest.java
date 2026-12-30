@@ -11,8 +11,9 @@ import org.junit.Test;
 import java.util.List;
 
 /**
- * The TUN configuration: the static defaults are complete and sane, and the no-SDK fallback
- * computes the same capture routes the SDK's own algorithm produces (tunnelCaptureRoutes).
+ * The TUN configuration: the static defaults are complete and sane (on the JVM the SDK's
+ * native library is absent, so every value falls back to its documented constant), and the
+ * no-SDK fallback computes the same capture routes the SDK's own algorithm produces.
  */
 public class VpnTunConfigTest {
 
@@ -23,8 +24,8 @@ public class VpnTunConfigTest {
         assertEquals(24, c.prefixV4);
         assertEquals(VpnTunConfig.DEFAULT_ADDRESS_V6, c.addressV6);
         assertEquals(64, c.prefixV6);
-        assertFalse(c.dnsV4.isEmpty());
-        assertFalse(c.dnsV6.isEmpty());
+        assertTrue(c.dnsV4.contains(VpnTunConfig.DEFAULT_DNS_V4));
+        assertTrue(c.dnsV6.contains(VpnTunConfig.DEFAULT_DNS_V6));
         assertTrue(c.mtu >= 1280);
         // the local network must stay outside the tunnel
         assertFalse(c.routesV4.contains("10.0.0.0/8"));
@@ -41,26 +42,24 @@ public class VpnTunConfigTest {
         assertNull(VpnTunConfig.splitPrefix("1.2.3.4"));
         assertNull(VpnTunConfig.splitPrefix("1.2.3.4/"));
         assertNull(VpnTunConfig.splitPrefix("/24"));
-        assertNull(VpnTunConfig.splitPrefix("1.2.3.4/33"));
+        assertNull(VpnTunConfig.splitPrefix("1.2.3.4/33"));  // past the IPv4 family bound
+        assertNull(VpnTunConfig.splitPrefix("fe80::/129")); // past the IPv6 family bound
         assertNull(VpnTunConfig.splitPrefix("1.2.3.4/x"));
         assertNull(VpnTunConfig.splitPrefix("1.2.3.4/-1"));
     }
 
     @Test public void captureFallbackExcludesTheLocalNetwork() {
-        List<String> v4 = VpnTunConfig.complementOf(VpnTunConfig.EXCLUDED_V4, "0.0.0.0", 32);
-        // no excluded prefix may be captured, and the union must cover everything else:
-        // every excluded network is absent, and 0.0.0.0/1 + 128.0.0.0/1 split around them
+        List<String> v4 = VpnTunConfig.complementOf(VpnTunConfig.EXCLUDED_V4, "0.0.0.0");
+        // no excluded prefix may be captured, and the union must cover everything else
         for (String e : VpnTunConfig.EXCLUDED_V4) {
             assertFalse("excluded route captured: " + e, v4.contains(e));
         }
         assertFalse(v4.contains("0.0.0.0/0"));
-        // the public internet is fully covered: each half of the address space is present or split
         long covered = 0;
         for (String r : v4) {
             String[] p = VpnTunConfig.splitPrefix(r);
             assertNotNull(r, p);
-            int prefix = Integer.parseInt(p[1]);
-            covered += 1L << (32 - prefix);
+            covered += 1L << (32 - Integer.parseInt(p[1]));
         }
         long excluded = 0;
         for (String e : VpnTunConfig.EXCLUDED_V4) {
@@ -72,7 +71,7 @@ public class VpnTunConfigTest {
     }
 
     @Test public void captureFallbackIpv6ExcludesLocalRanges() {
-        List<String> v6 = VpnTunConfig.complementOf(VpnTunConfig.EXCLUDED_V6, "::", 128);
+        List<String> v6 = VpnTunConfig.complementOf(VpnTunConfig.EXCLUDED_V6, "::");
         for (String e : VpnTunConfig.EXCLUDED_V6) {
             assertFalse("excluded route captured: " + e, v6.contains(e));
         }
