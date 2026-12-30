@@ -90,6 +90,7 @@ public final class TunnelService extends VpnService {
         if (ACTION_STOP.equals(action)) {
             controller.stop();
             stopVpn();
+            stopForeground(true);
             stopSelf();
             return START_NOT_STICKY;
         }
@@ -304,7 +305,19 @@ public final class TunnelService extends VpnService {
         }
     }
 
+    /**
+     * Stops the tunnel. The stop action goes first: while the TUN is up, the system holds a
+     * binding to this service, so stopService alone would leave it (and its notification)
+     * alive until the interface is torn down. ACTION_STOP closes the interface, takes the
+     * notification away and lets the system's binding go; stopService is the backstop.
+     */
     public static void stop(Context context) {
+        try {
+            context.startService(new Intent(context, TunnelService.class)
+                    .setAction(ACTION_STOP).setPackage(context.getPackageName()));
+        } catch (Throwable ignored) {
+            // not running as the foreground app: the stopService below still handles it
+        }
         try {
             context.stopService(new Intent(context, TunnelService.class).setPackage(context.getPackageName()));
         } catch (Throwable ignored) {}

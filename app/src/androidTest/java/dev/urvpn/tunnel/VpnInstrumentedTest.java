@@ -53,15 +53,16 @@ public class VpnInstrumentedTest {
         boolean previous = c.prefs().deviceVpn();
         c.prefs().deviceVpn(true);
         try {
-            assertTrue(TunnelService.start(ctx));
+            assertTrue("TunnelService.start returned false", TunnelService.start(ctx));
             await(c, true, 20_000);
-            assertTrue("the TUN interface must be established", c.state().deviceVpnActive);
-            TunnelState s = c.state();
-            assertTrue(s.deviceVpnEnabled);
+            assertTrue("the TUN interface must be established (state=" + c.state().statusText()
+                    + " err=" + c.state().deviceVpnError + ")", c.state().deviceVpnActive);
+            assertTrue(c.state().deviceVpnEnabled);
         } finally {
             TunnelService.stop(ctx);
             await(c, false, 10_000);
-            assertFalse(c.state().deviceVpnActive);
+            assertFalse("the VPN must come down with the stop action (state="
+                    + c.state().statusText() + ")", c.state().deviceVpnActive);
             c.prefs().deviceVpn(previous);
         }
     }
