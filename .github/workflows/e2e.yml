@@ -36,13 +36,13 @@ jobs:
           arch: x86_64
           force-emulator-run: true
           script: |
-            # pre-grant the platform's VPN consent so the VpnService tests can establish a TUN
-            # (the op is android:activate_vpn_service before Android 12, android:activate_vpn after)
             adb wait-for-device shell 'until [ -n "$(getprop sys.boot_completed)" ]; do sleep 2; done'
-            adb shell cmd appops set dev.urvpn.tunnel.debug android:activate_vpn_service allow || true
-            adb shell cmd appops set dev.urvpn.tunnel.debug android:activate_vpn allow || true
-            adb shell cmd appops set dev.urvpn.tunnel.debug android:activate_platform_vpn allow || true
-            adb shell appops get dev.urvpn.tunnel.debug || true
+            # install first: the VPN-consent appop can only be granted to an installed package
+            ./gradlew installDebug installDebugAndroidTest --no-daemon
+            # pre-grant the platform's VPN consent (the appop behind VpnService.prepare) so the
+            # VpnService tests can establish a TUN without the consent dialog
+            adb shell cmd appops set dev.urvpn.tunnel.debug android:activate_vpn allow
+            adb shell appops get dev.urvpn.tunnel.debug
             ./gradlew connectedDebugAndroidTest --stacktrace --no-daemon
       - uses: actions/upload-artifact@v4
         if: always()
