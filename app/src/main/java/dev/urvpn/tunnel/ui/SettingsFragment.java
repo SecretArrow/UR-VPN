@@ -84,28 +84,22 @@ public final class SettingsFragment extends Fragment {
         MaterialSwitch avoid = v.findViewById(R.id.opt_avoid_used_ip);
         MaterialSwitch single = v.findViewById(R.id.opt_single_exit);
         MaterialSwitch blocker = v.findViewById(R.id.opt_blocker);
-        MaterialSwitch bridge = v.findViewById(R.id.opt_bridge);
         MaterialSwitch sdkLog = v.findViewById(R.id.opt_sdk_log);
         EditText historyDays = v.findViewById(R.id.opt_history_days_input);
         EditText maxAttempts = v.findViewById(R.id.opt_max_attempts_input);
-        EditText origins = v.findViewById(R.id.opt_bridge_origins_input);
         avoid.setChecked(controller.prefs().avoidUsedIp());
         single.setChecked(controller.prefs().singleExit());
         blocker.setChecked(controller.prefs().blockerEnabled());
-        bridge.setChecked(controller.prefs().bridgeEnabled());
         sdkLog.setChecked(controller.prefs().sdkLogEnabled());
         historyDays.setText(String.valueOf(controller.prefs().historyDays()));
         maxAttempts.setText(String.valueOf(controller.prefs().maxAttempts()));
-        origins.setText(controller.prefs().bridgeOrigins());
         v.findViewById(R.id.save_options_button).setOnClickListener(view -> {
             controller.prefs().avoidUsedIp(avoid.isChecked());
             controller.prefs().singleExit(single.isChecked());
             controller.prefs().blockerEnabled(blocker.isChecked());
-            controller.prefs().bridgeEnabled(bridge.isChecked());
             controller.prefs().sdkLogEnabled(sdkLog.isChecked());
             controller.prefs().historyDays(clamp(historyDays.getText().toString(), 1, 3650, 30));
             controller.prefs().maxAttempts(clamp(maxAttempts.getText().toString(), 1, 20, 6));
-            controller.prefs().bridgeOrigins(origins.getText().toString());
             controller.setBlocker(blocker.isChecked());
             controller.optionsChanged();
             renderHistory();

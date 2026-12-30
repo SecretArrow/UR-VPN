@@ -6,10 +6,10 @@ import java.net.UnknownHostException;
 import java.util.Locale;
 
 /**
- * Which URLs the JS bridge (and the in-app fetch API) may request through the tunnel. The
- * bridge is reachable from web content, so it refuses everything that is not a public http(s)
- * URL: other schemes, embedded credentials, and literal loopback/private/link-local addresses
- * (cloud metadata services, the device's own services) unless the user explicitly allows them.
+ * Which URLs the in-app fetch may request through the tunnel. It refuses everything that is
+ * not a public http(s) URL: other schemes, embedded credentials, and literal
+ * loopback/private/link-local addresses (cloud metadata services, the device's own services)
+ * unless the user explicitly allows them.
  *
  * Hostnames are not resolved here on purpose: resolution happens inside the tunnel, on the
  * exit side, so the device's own network never sees the name.

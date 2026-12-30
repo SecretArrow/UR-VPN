@@ -257,12 +257,6 @@
                     android:text="@string/opt_blocker" />
 
                 <com.google.android.material.materialswitch.MaterialSwitch
-                    android:id="@+id/opt_bridge"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="@string/opt_bridge" />
-
-                <com.google.android.material.materialswitch.MaterialSwitch
                     android:id="@+id/opt_sdk_log"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -296,23 +290,6 @@
                         android:layout_height="wrap_content"
                         android:inputType="number"
                         android:maxLines="1" />
-                </com.google.android.material.textfield.TextInputLayout>
-
-                <com.google.android.material.textfield.TextInputLayout
-                    style="@style/Widget.Material3.TextInputLayout.OutlinedBox.Dense"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="@dimen/space_s"
-                    android:hint="@string/opt_bridge_origins"
-                    app:helperText="@string/opt_bridge_origins_help">
-
-                    <com.google.android.material.textfield.TextInputEditText
-                        android:id="@+id/opt_bridge_origins_input"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:gravity="top|start"
-                        android:inputType="textUri|textMultiLine"
-                        android:minLines="2" />
                 </com.google.android.material.textfield.TextInputLayout>
 
                 <com.google.android.material.button.MaterialButton

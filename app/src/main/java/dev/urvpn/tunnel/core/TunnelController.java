@@ -22,9 +22,9 @@ import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * The app-scoped owner of the tunnel: one place that starts and stops the device, keeps the
- * state current, runs the "avoid used IP" walk, and serves fetches over the tunnel. The UI and
- * the JS bridge only talk to this class; all SDK and network work happens on one worker thread
- * so operations never race each other.
+ * state current, runs the "avoid used IP" walk, and serves fetches over the tunnel. The UI only
+ * talks to this class; all SDK and network work happens on one worker thread so operations
+ * never race each other.
  */
 public final class TunnelController {
     private static final String[] IP_ECHO_URLS = {
@@ -243,7 +243,7 @@ public final class TunnelController {
         });
     }
 
-    /** Synchronous form for the JS bridge (called on the WebView's bridge thread, never the UI thread). */
+    /** Synchronous fetch for callers on their own background thread (never the UI thread). */
     public TunnelHttp.Response fetchSync(TunnelHttp.Request request) throws IOException {
         TunnelState s = state.get();
         TunnelSession ses = session;

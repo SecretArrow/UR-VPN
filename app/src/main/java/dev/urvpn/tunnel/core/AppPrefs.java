@@ -52,16 +52,9 @@ public final class AppPrefs {
     public boolean singleExit() { return p.getBoolean("single_exit", true); }
     public void singleExit(boolean v) { p.edit().putBoolean("single_exit", v).apply(); }
 
-    /** Allow the JS bridge to reach literal private/loopback addresses (off by default). */
+    /** Allow fetch to reach literal private/loopback addresses (off by default). */
     public boolean allowPrivateTargets() { return p.getBoolean("allow_private", false); }
     public void allowPrivateTargets(boolean v) { p.edit().putBoolean("allow_private", v).apply(); }
-
-    /** Origins allowed to use the JS bridge, one per line ("https://example.com"). */
-    public String bridgeOrigins() { return p.getString("bridge_origins", ""); }
-    public void bridgeOrigins(String v) { p.edit().putString("bridge_origins", v).apply(); }
-
-    public boolean bridgeEnabled() { return p.getBoolean("bridge_enabled", true); }
-    public void bridgeEnabled(boolean v) { p.edit().putBoolean("bridge_enabled", v).apply(); }
 
     public int fetchTimeoutSeconds() { return p.getInt("fetch_timeout", 30); }
     public void fetchTimeoutSeconds(int v) { p.edit().putInt("fetch_timeout", v).apply(); }

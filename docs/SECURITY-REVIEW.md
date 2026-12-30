@@ -63,5 +63,5 @@ dan struktur API, bukan memeriksa setiap baris SDK.
 | Direct / IP asli bocor | `PerformanceProfile.AllowDirect = false` selalu; diverifikasi. |
 | Enkripsi | `PostQuantumEncryption = true` selalu. |
 | Kunci di APK | Tidak ada kunci di source/APK. Mode token server (disarankan) menyimpan key di server Anda; mode API key menyimpannya terenkripsi Android Keystore setelah dimasukkan manual. |
-| JS bridge disalahgunakan | Hanya halaman origin yang Anda izinkan; `file:`/`content:`/skema lain diblokir; URL privat/loopback/metadata ditolak; fetch *fail-closed*. |
+| Fetch URL disalahgunakan | Semua permintaan lewat `UrlPolicy`: hanya http(s) publik, alamat privat/loopback/metadata ditolak, redirect dibatasi, body berbatas; *fail-closed* tanpa tunnel. Tidak ada WebView/JS di aplikasi. |
 | Backup membawa rahasia | `allowBackup=false` + aturan eksklusi untuk prefs/file/database. |

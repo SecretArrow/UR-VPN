@@ -16,7 +16,7 @@ import dev.urvpn.tunnel.core.TunnelController;
 public final class MainActivity extends AppCompatActivity {
     private static final String TAG_HOME = "home";
     private static final String TAG_LOCATIONS = "locations";
-    private static final String TAG_BRIDGE = "bridge";
+    private static final String TAG_FETCH = "fetch";
     private static final String TAG_SETTINGS = "settings";
 
     private TunnelController controller;
@@ -31,7 +31,7 @@ public final class MainActivity extends AppCompatActivity {
             int id = item.getItemId();
             if (id == R.id.nav_home) show(TAG_HOME, HomeFragment.class);
             else if (id == R.id.nav_locations) show(TAG_LOCATIONS, LocationsFragment.class);
-            else if (id == R.id.nav_bridge) show(TAG_BRIDGE, BridgeFragment.class);
+            else if (id == R.id.nav_fetch) show(TAG_FETCH, FetchFragment.class);
             else if (id == R.id.nav_settings) show(TAG_SETTINGS, SettingsFragment.class);
             else return false;
             return true;

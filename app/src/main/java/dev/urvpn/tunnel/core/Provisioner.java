@@ -29,7 +29,7 @@ public final class Provisioner {
     private static final String DEVICE_SPEC = "urvpn-android/tunnel";
     private static final String DESCRIPTION = "UR VPN Tunnel installation";
 
-    /** A failure with a stable code the UI and the JS bridge can branch on. */
+    /** A failure with a stable code the UI can branch on. */
     public static final class ProvisionException extends Exception {
         public final String code;
         public final int httpStatus;

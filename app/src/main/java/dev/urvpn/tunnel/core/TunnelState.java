@@ -8,7 +8,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * An immutable snapshot of the tunnel for the UI and the JS bridge. Built by
+ * An immutable snapshot of the tunnel for the UI. Built by
  * {@link TunnelController}; never holds a credential.
  */
 public final class TunnelState {

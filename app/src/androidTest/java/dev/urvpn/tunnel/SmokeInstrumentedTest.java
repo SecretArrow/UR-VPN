@@ -11,14 +11,13 @@ import androidx.test.platform.app.InstrumentationRegistry;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
-import dev.urvpn.tunnel.bridge.BridgePolicy;
 import dev.urvpn.tunnel.core.ApiKeyManager;
 import dev.urvpn.tunnel.core.SecretStore;
 import dev.urvpn.tunnel.core.TunnelController;
 import dev.urvpn.tunnel.core.TunnelState;
 import dev.urvpn.tunnel.ui.MainActivity;
 
-/** On-device checks: the controller, the multi-key rotation and the bridge policy. */
+/** On-device checks: the controller and the multi-key rotation. */
 @RunWith(AndroidJUnit4.class)
 public class SmokeInstrumentedTest {
     @Test public void controllerStartsStoppedAndStaysSafe() {
@@ -63,12 +62,6 @@ public class SmokeInstrumentedTest {
         assertFalse(keys.add("dup", keys.list().isEmpty() ? "urn_x" : keys.list().get(0).key));
         assertFalse(keys.add("bad", "not-a-key"));
         for (ApiKeyManager.Entry e : keys.list()) keys.remove(e.id);
-    }
-
-    @Test public void bridgePolicyOnDevice() {
-        assertTrue(BridgePolicy.isAllowed("file:///android_asset/bridge.html", BridgePolicy.parseOrigins("")));
-        assertFalse(BridgePolicy.isAllowed("https://evil.example/", BridgePolicy.parseOrigins("https://example.com")));
-        assertTrue(BridgePolicy.isAllowed("https://example.com/x", BridgePolicy.parseOrigins("HTTPS://Example.com")));
     }
 
     @Test public void mainActivityLaunches() {

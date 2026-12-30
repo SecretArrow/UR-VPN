@@ -5,7 +5,6 @@
     <!-- navigation -->
     <string name="nav_home">Utama</string>
     <string name="nav_locations">Lokasi</string>
-    <string name="nav_bridge">JS Bridge</string>
     <string name="nav_settings">Pengaturan</string>
 
     <!-- home -->
@@ -16,7 +15,7 @@
     <string name="status_client_limit">Batas client</string>
     <string name="status_signed_out">Belum masuk</string>
     <string name="status_error">Kesalahan</string>
-    <string name="hint_tap_connect">Tekan Hubungkan untuk membuat tunnel. Hanya trafik aplikasi ini (termasuk permintaan dari JS bridge) yang melewati URnetwork.</string>
+    <string name="hint_tap_connect">Tekan Hubungkan untuk membuat tunnel. Hanya trafik aplikasi ini (termasuk uji URL di tab URL) yang melewati URnetwork.</string>
     <string name="label_destination">Tujuan</string>
     <string name="destination_best_available">Terbaik tersedia</string>
     <string name="label_exit_ip">IP exit</string>
@@ -60,10 +59,31 @@
     <string name="providers_loading">Memuat provider…</string>
     <string name="providers_error">Gagal memuat provider: %1$s</string>
 
-    <!-- bridge -->
-    <string name="bridge_status_disconnected">Bridge: tunnel belum terhubung</string>
-    <string name="bridge_status_connected">Bridge: terhubung, exit %1$s</string>
-    <string name="bridge_disabled">JS bridge dinonaktifkan di Pengaturan.</string>
+    <string name="nav_fetch">URL</string>
+    <string name="fetch_title">Uji akses URL lewat tunnel</string>
+    <string name="fetch_subtitle">Permintaan dibangun native (HTTP/1.1 lewat socket SDK) dan selalu fail-closed: tanpa tunnel terhubung, permintaan gagal dengan tunnel_not_connected, tidak pernah jatuh ke koneksi biasa.</string>
+    <string name="fetch_method">Method</string>
+    <string name="fetch_url">URL (https://…)</string>
+    <string name="fetch_headers">Header (satu per baris, "Nama: nilai")</string>
+    <string name="fetch_body">Body</string>
+    <string name="fetch_go">Kirim</string>
+    <string name="fetch_ip">Berapa IP exit saya?</string>
+    <string name="fetch_running">Meminta…</string>
+    <string name="fetch_response">Respons</string>
+    <string name="fetch_failed_gagal">Gagal: %1$s</string>
+    <string name="fetch_state_connected">Terhubung · exit %1$s</string>
+    <string name="fetch_state_disconnected">Tunnel belum terhubung — kirim hanya bisa setelah terhubung (fail-closed).</string>
+    <string name="fetch_truncated">dipotong (melebihi batas)</string>
+    <string name="fetch_binary">(biner)</string>
+    <string-array name="fetch_methods">
+        <item>GET</item>
+        <item>HEAD</item>
+        <item>POST</item>
+        <item>PUT</item>
+        <item>DELETE</item>
+        <item>PATCH</item>
+        <item>OPTIONS</item>
+    </string-array>
     <string name="action_reload">Muat ulang</string>
 
     <!-- settings: credential -->
@@ -90,12 +110,9 @@
     <string name="opt_avoid_used_ip_help">Setelah terhubung, app membaca IP exit. Jika IP ada di riwayat, app berpindah ke provider lain (hingga jumlah percobaan di bawah). Di URnetwork Pro, fitur Unique IP asli ikut diaktifkan.</string>
     <string name="opt_single_exit">Satu exit saja (IP lebih konsisten)</string>
     <string name="opt_blocker">Blokir iklan, tracker, dan malware</string>
-    <string name="opt_bridge">Aktifkan JS bridge</string>
     <string name="opt_sdk_log">Log SDK (diagnostik)</string>
     <string name="opt_history_days">Riwayat IP diingat (hari)</string>
     <string name="opt_max_attempts">Maks. percobaan cari IP baru</string>
-    <string name="opt_bridge_origins">Asal halaman yang boleh memakai bridge</string>
-    <string name="opt_bridge_origins_help">Satu origin per baris, mis. https://example.com. Halaman demo bawaan selalu diizinkan.</string>
     <string name="options_saved">Opsi tersimpan.</string>
 
     <!-- settings: history -->

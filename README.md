@@ -1,10 +1,10 @@
-# UR VPN — Android (Java) + JS Bridge + Dashboard
+# UR VPN — Android 100% Native (Java) + Dashboard
 
 Repo: `SecretArrow/UR-VPN`. CI/CD: GitHub Actions (`ci.yml`, `e2e.yml`, `release.yml`).
 
-Aplikasi Android **native Java** yang menanamkan *URnetwork SDK* (gomobile AAR, `com.bringyour.sdk`)
-untuk membuat **tunnel in-app**: trafik aplikasi ini — termasuk permintaan `fetch` dari JavaScript
-lewat **JS bridge** — keluar melalui jaringan URnetwork dengan IP exit yang bisa Anda pilih
+Aplikasi Android **100% native Java** (tanpa WebView/JS di mana pun) yang menanamkan *URnetwork SDK*
+(gomobile AAR, `com.bringyour.sdk`) untuk membuat **tunnel in-app**: trafik aplikasi ini — termasuk
+permintaan di tab **URL** — keluar melalui jaringan URnetwork dengan IP exit yang bisa Anda pilih
 negara/wilayah/kota/provider-nya.
 
 > Status build (2026-12-29): **APK debug berhasil dibangun** (`gradlew assembleDebug`) dan **40 unit test
@@ -23,11 +23,11 @@ negara/wilayah/kota/provider-nya.
 | **Mode aman terkunci** | Mode berbagi koneksi (provider) **selalu mati**, jalur *direct* (bocor IP asli) **selalu mati**, enkripsi post-quantum **selalu on**. Dicek setiap detik; gagal → koneksi diputus. |
 | Pilih lokasi | Negara / wilayah / kota (115 negara saat pengujian) + **provider (node exit)** spesifik. |
 | **Hindari IP yang sudah dipakai** | Setelah terhubung, app membaca IP exit lewat tunnel. Jika IP ada di riwayat → pindah ke provider lain (maks. N percobaan). Pada network UR Pro, fitur *Unique IP* asli SDK ikut diaktifkan (`RotateUniqueIp`). |
-| Ganti IP (rotate) | Tombol "Ganti IP" / `UrBridge.rotate()`. |
+| Ganti IP (rotate) | Tombol "Ganti IP" di dashboard / notifikasi; `TunnelController.rotate()`. |
 | Blokir iklan/tracker/malware | `SetBlockerEnabled` SDK (default on). |
-| JS Bridge | `window.UrBridge` untuk JS di WebView Anda: `connect`, `listLocations`, `listProviders`, `fetch`, `getExitIp`, `rotate`, `getHistory`… Fail-closed: tidak pernah jatuh ke koneksi biasa. |
+| Tab URL (native) | Uji akses URL lewat tunnel langsung dari UI Java native: method GET/POST/…, header, body, respons lengkap. Fail-closed: tanpa tunnel, permintaan gagal dengan `tunnel_not_connected` — tidak pernah jatuh ke koneksi biasa. |
 | Kredensial aman | Mode **token server** (API key di server Anda) atau **API key** (disimpan terenkripsi Android Keystore). Tidak ada kunci di source/APK, tidak masuk backup. |
-| Ketahanan | Semua panggilan SDK dibungkus try/catch, pekerjaan di worker thread, WebView dengan allowlist, `onRenderProcessGone` ditangani, crash log tanpa kredensial. |
+| Ketahanan | Semua panggilan SDK dibungkus try/catch, pekerjaan di worker thread, semua permintaan URL lewat `UrlPolicy` (http(s) publik saja), crash log tanpa kredensial. |
 
 ## Struktur
 
@@ -37,10 +37,9 @@ urvpn-android/
 │  ├─ core/      TunnelController (orkestrator), TunnelSession (SDK), Provisioner (API),
 │  │             TunnelHttp (HTTP/1.1 lewat socket tunnel), UrlPolicy, FreshIpPolicy, ExitIpHistory,
 │  │             SecretStore (Keystore), Jwt, BytesFormat, LocationEntry/ProviderEntry
-│  ├─ bridge/    UrBridge (@JavascriptInterface), BridgeWebViewClient, BridgePolicy
-│  ├─ ui/        MainActivity, HomeFragment, LocationsFragment, BridgeFragment, SettingsFragment
+│  ├─ ui/FetchFragment  tab URL native (uji akses URL lewat tunnel)
+│  ├─ ui/        MainActivity, HomeFragment, LocationsFragment, FetchFragment, SettingsFragment
 │  └─ UrVpnApp   crash handler
-├─ app/src/main/assets/bridge.html   halaman demo JS bridge
 ├─ app/src/test/                     unit test JVM (format byte, kebijakan URL, parser HTTP, …)
 ├─ token-server/server.js            token server Node.js (tanpa dependensi) — mode yang disarankan
 ├─ scripts/build-aar.sh              membangun URnetworkSdk.aar dari source SDK
@@ -116,34 +115,17 @@ jangan tanam di APK yang disebarluaskan.
 1. **Utama** → **Hubungkan**. Status: Berhenti → Menyiapkan → Menghubungkan → **Terhubung**.
 2. **Lokasi**: cari ("Jakarta", "Japan") → pilih → pilih provider atau *Otomatis*.
 3. IP exit tampil di kartu utama; label **IP baru** / **sudah pernah dipakai**.
-4. **JS Bridge**: halaman demo bawaan + referensi API. Untuk JS di situs Anda, isi *Asal halaman
-   yang boleh memakai bridge* di Pengaturan (satu origin per baris).
+4. **Tab URL**: uji akses URL lewat tunnel (method, header, body, respons lengkap); IP exit tampil
+di kartu utama.
 
-### API JS bridge (ringkas)
+### Tab URL (native)
 
-Semua method di `window.UrBridge`, mengembalikan string JSON `{"ok":true,…}` atau
-`{"ok":false,"error":{"code","message"}}`:
-
-| Method | Hasil |
-|---|---|
-| `getState()` | `{state:{status, exit_ip, exit_ip_fresh, provider_label, rx_bytes, tx_bytes, shared_bytes, share_mode_off, allow_direct_off, post_quantum, avoid_used_ip, destination…}}` |
-| `connect(opts)` | `opts = {location:{type:"best_available"\|…"country",location_id}, provider_id?, wait?, timeout_ms?}` |
-| `waitForConnection(opts)` | `{state}`; `timeout:true` bila belum selesai |
-| `disconnect()` · `rotate()` | `{state}` |
-| `listLocations(query)` | `{locations:[{type,location_id,name,city,region,country,country_code,provider_count}]}` |
-| `listProviders(locationId)` | `{providers:[{client_id,city,region,country_code,estimated_bytes_per_second,tier,ip_family}]}` |
-| `fetch(req)` | `req={method,url,headers,body\|body_base64,timeout_ms,max_body_bytes,follow_redirects}` → `{status,headers,body,body_base64,url,elapsed_ms,truncated}` |
-| `getExitIp()` · `getHistory()` · `clearHistory()` | `{ip,fresh,checked_at}` · `{history:[{ip,last_seen}]}` · `{}` |
-
-Perubahan status didorong ke `window.UrTunnel.onState(state)` bila halaman mendefinisikannya.
-
-Contoh di JS Anda:
-
-```js
-const s = JSON.parse(UrBridge.connect(JSON.stringify({ location: { type: "country", location_id: "<id>" }, wait: true })));
-const r = JSON.parse(UrBridge.fetch(JSON.stringify({ url: "https://api.ipify.org?format=json" })));
-console.log(JSON.parse(r.body).ip);   // IP exit
-```
+Tab **URL** membangun permintaan HTTP/1.1 native lewat `TunnelHttp` di atas socket SDK: pilih
+method, isi URL, header (`Nama: nilai` per baris), body (untuk POST/PUT/…), lalu **Kirim**.
+Respons ditampilkan lengkap (status, waktu, header, body). Tombol **"Berapa IP exit saya?"**
+meminta `https://api.ipify.org?format=json` lewat tunnel. Semua aturan keamanan URL
+(`UrlPolicy`) berlaku juga di sini: hanya http(s) publik, alamat privat/loopback ditolak
+(opsi di Pengaturan bila memang diperlukan), redirect dibatasi, body berbatas ukuran.
 
 ### Cara kerja "hindari IP yang sudah dipakai"
 
