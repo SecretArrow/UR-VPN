@@ -112,6 +112,13 @@
                     android:text="@string/action_save"
                     android:textAllCaps="false" />
 
+                <TextView
+                    android:id="@+id/credential_result"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_s"
+                    android:textAppearance="@style/Widget.UrVpn.Label" />
+
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
     </LinearLayout>
