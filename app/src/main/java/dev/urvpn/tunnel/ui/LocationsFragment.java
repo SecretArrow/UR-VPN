@@ -28,19 +28,30 @@ import dev.urvpn.tunnel.R;
 import dev.urvpn.tunnel.util.BytesFormat;
 import dev.urvpn.tunnel.util.Json;
 import dev.urvpn.tunnel.core.LocationEntry;
+import dev.urvpn.tunnel.core.LocationQuery;
 import dev.urvpn.tunnel.core.ProviderEntry;
 import dev.urvpn.tunnel.core.TunnelController;
+import dev.urvpn.tunnel.core.TunnelState;
 
-/** Country / region / city picker, with an optional provider (exit node) pin. */
+/**
+ * Country / region / city picker: tapping a row uses the place at once. The list can be sorted
+ * (most exits first, alphabetical, or as the network returns it) and filtered (countries only,
+ * or cities and regions), and the sort and filter last between runs. The provider-count chip on
+ * a row opens the optional node picker.
+ */
 public final class LocationsFragment extends Fragment {
     private TunnelController controller;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final List<LocationEntry> items = new ArrayList<>();
+    private final List<LocationEntry> visible = new ArrayList<>();
     private final LocationAdapter adapter = new LocationAdapter();
     private EditText search;
     private TextView error;
     private ProgressBar progress;
+    private TextView sortButton;
+    private TextView filterButton;
     private int requestId;
+    private int nodeRequestId;
     private Runnable pendingSearch;
 
     @Nullable
@@ -50,7 +61,9 @@ public final class LocationsFragment extends Fragment {
         controller = TunnelController.get(requireContext());
         search = v.findViewById(R.id.search_input);
         error = v.findViewById(R.id.locations_error);
-        progress = new ProgressBar(requireContext());
+        progress = v.findViewById(R.id.locations_progress);
+        sortButton = v.findViewById(R.id.sort_button);
+        filterButton = v.findViewById(R.id.filter_button);
         RecyclerView list = v.findViewById(R.id.locations_list);
         list.setLayoutManager(new LinearLayoutManager(requireContext()));
         list.setAdapter(adapter);
@@ -75,6 +88,9 @@ public final class LocationsFragment extends Fragment {
             load(search.getText().toString());
             swipe.setRefreshing(false);
         });
+        sortButton.setOnClickListener(view -> pickSort());
+        filterButton.setOnClickListener(view -> pickFilter());
+        updatePickerLabels();
         return v;
     }
 
@@ -82,6 +98,7 @@ public final class LocationsFragment extends Fragment {
     public void onStart() {
         super.onStart();
         if (items.isEmpty()) load(search == null ? "" : search.getText().toString());
+        else applyView();
     }
 
     @Override
@@ -90,11 +107,15 @@ public final class LocationsFragment extends Fragment {
         super.onStop();
     }
 
+    // ------------------------------------------------------------------ list loading
+
     private void load(String query) {
         final int id = ++requestId;
         error.setVisibility(View.GONE);
+        progress.setVisibility(View.VISIBLE);
         controller.locations(query, (locations, err) -> {
             if (id != requestId || getView() == null) return;
+            progress.setVisibility(View.GONE);
             items.clear();
             if (err != null) {
                 String shown = "not_signed_in".equals(err) ? getString(R.string.locations_need_login) : getString(R.string.locations_error, err);
@@ -107,9 +128,69 @@ public final class LocationsFragment extends Fragment {
                     error.setVisibility(View.VISIBLE);
                 }
             }
-            adapter.notifyDataSetChanged();
+            applyView();
         });
     }
+
+    /** Rebuilds the visible list with the chosen sort and filter. */
+    private void applyView() {
+        visible.clear();
+        visible.addAll(LocationQuery.apply(items,
+                controller.prefs().locationsSort(), controller.prefs().locationsFilter()));
+        adapter.notifyDataSetChanged();
+        updatePickerLabels();
+    }
+
+    // ------------------------------------------------------------------ sort and filter
+
+    private void pickSort() {
+        String[] labels = {getString(R.string.sort_providers), getString(R.string.sort_name), getString(R.string.sort_default)};
+        int current = controller.prefs().locationsSort();
+        new MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.sort_label)
+                .setSingleChoiceItems(labels, current, (dialog, which) -> {
+                    controller.prefs().locationsSort(which);
+                    applyView();
+                    dialog.dismiss();
+                })
+                .setNegativeButton(R.string.action_cancel, null)
+                .show();
+    }
+
+    private void pickFilter() {
+        String[] labels = {getString(R.string.filter_all), getString(R.string.filter_countries), getString(R.string.filter_cities)};
+        int current = controller.prefs().locationsFilter();
+        new MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.filter_label)
+                .setSingleChoiceItems(labels, current, (dialog, which) -> {
+                    controller.prefs().locationsFilter(which);
+                    applyView();
+                    dialog.dismiss();
+                })
+                .setNegativeButton(R.string.action_cancel, null)
+                .show();
+    }
+
+    private void updatePickerLabels() {
+        int sort = controller == null ? 0 : controller.prefs().locationsSort();
+        int filter = controller == null ? 0 : controller.prefs().locationsFilter();
+        String sortLabel;
+        switch (sort) {
+            case LocationQuery.SORT_NAME: sortLabel = getString(R.string.sort_name); break;
+            case LocationQuery.SORT_DEFAULT: sortLabel = getString(R.string.sort_default); break;
+            default: sortLabel = getString(R.string.sort_providers); break;
+        }
+        sortButton.setText(getString(R.string.sort_button, sortLabel));
+        String filterLabel;
+        switch (filter) {
+            case LocationQuery.FILTER_COUNTRIES: filterLabel = getString(R.string.filter_countries); break;
+            case LocationQuery.FILTER_CITIES: filterLabel = getString(R.string.filter_cities); break;
+            default: filterLabel = getString(R.string.filter_all); break;
+        }
+        filterButton.setText(getString(R.string.filter_button, filterLabel));
+    }
+
+    // ------------------------------------------------------------------ picking
 
     /**
      * Picking a place means using it: the destination applies at once and, when the tunnel is
@@ -122,23 +203,36 @@ public final class LocationsFragment extends Fragment {
         } else {
             controller.setDestination(entry.toJson(), "");
         }
-        dev.urvpn.tunnel.core.TunnelState s = controller.state();
-        if (!s.isBusy() && !s.isConnected() && s.status != dev.urvpn.tunnel.core.TunnelState.Status.SIGNED_OUT) {
+        TunnelState s = controller.state();
+        if (!s.isBusy() && !s.isConnected() && s.status != TunnelState.Status.SIGNED_OUT) {
             ((MainActivity) requireActivity()).connect();
         }
         ((MainActivity) requireActivity()).showHome();
     }
 
     /**
-     * The optional node picker: lists the location's exit nodes so one can be pinned. When the
-     * list cannot be loaded, the location stays usable (it was already applied) — the dialog
-     * only offers a retry.
+     * The optional node picker: lists the location's exit nodes so one can be pinned. A loading
+     * dialog covers the fetch; when it fails, the location stays usable (it was already applied)
+     * and the dialog only offers a retry.
      */
     private void onPickNode(LocationEntry entry) {
         if ("best_available".equals(entry.type)) return;
         final String json = entry.toJson().toString();
+        final int id = ++nodeRequestId;
+        final android.app.Dialog loading = new MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.provider_pick_title)
+                .setMessage(R.string.loading_nodes)
+                .setView(new ProgressBar(requireContext()))
+                .setNegativeButton(R.string.action_cancel, null)
+                .create();
+        loading.setCanceledOnTouchOutside(false);
+        loading.show();
         controller.providers(entry.locationId, false, (providers, err) -> {
-            if (getView() == null) return;
+            if (getActivity() == null) return;
+            try {
+                loading.dismiss();
+            } catch (Throwable ignored) {}
+            if (id != nodeRequestId) return; // a newer chip took over
             if (err != null) {
                 new MaterialAlertDialogBuilder(requireContext())
                         .setTitle(R.string.provider_pick_title)
@@ -204,6 +298,8 @@ public final class LocationsFragment extends Fragment {
         }
     }
 
+    // ------------------------------------------------------------------ the list
+
     private final class LocationAdapter extends RecyclerView.Adapter<LocationHolder> {
         @NonNull
         @Override
@@ -213,13 +309,12 @@ public final class LocationsFragment extends Fragment {
 
         @Override
         public void onBindViewHolder(@NonNull LocationHolder h, int position) {
-            LocationEntry e = items.get(position);
-            h.bind(e);
+            h.bind(visible.get(position));
         }
 
         @Override
         public int getItemCount() {
-            return items.size();
+            return visible.size();
         }
     }
 

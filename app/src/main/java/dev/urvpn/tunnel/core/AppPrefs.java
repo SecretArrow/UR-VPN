@@ -60,6 +60,13 @@ public final class AppPrefs {
     public boolean hotspotProxy() { return p.getBoolean("hotspot_proxy", false); }
     public void hotspotProxy(boolean v) { p.edit().putBoolean("hotspot_proxy", v).apply(); }
 
+    /** The Locations screen's sort and filter, as the user last chose them. */
+    public int locationsSort() { return p.getInt("locations_sort", 0); }
+    public void locationsSort(int v) { p.edit().putInt("locations_sort", v).apply(); }
+
+    public int locationsFilter() { return p.getInt("locations_filter", 0); }
+    public void locationsFilter(int v) { p.edit().putInt("locations_filter", v).apply(); }
+
     /** Allow fetch to reach literal private/loopback addresses (off by default). */
     public boolean allowPrivateTargets() { return p.getBoolean("allow_private", false); }
     public void allowPrivateTargets(boolean v) { p.edit().putBoolean("allow_private", v).apply(); }

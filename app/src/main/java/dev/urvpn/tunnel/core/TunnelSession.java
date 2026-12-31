@@ -665,7 +665,7 @@ final class TunnelSession {
                 subs.add(hotspotProxy.addStatusChangeListener(() -> {
                     if (!closed) cb.hotspotProxyChanged();
                 }));
-                subs.add(hotspotProxy.addDevicesChangeListener(() -> {
+                subs.add(hotspotProxy.addDevicesChangeListener(devices -> {
                     if (!closed) cb.hotspotProxyChanged();
                 }));
             }

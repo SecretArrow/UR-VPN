@@ -212,4 +212,16 @@
     <string name="hotspot_proxy_new_credentials_confirm">Generate new credentials? Every connected device is cut off and must sign in again with the new ones.</string>
     <string name="hotspot_proxy_no_devices">No device has joined yet. Set the proxy on a client device.</string>
     <string name="hotspot_proxy_off_hint">Turn the tunnel on to start the hotspot proxy.</string>
+    <!-- Locations: sort, filter, loading -->
+    <string name="sort_label">Sort</string>
+    <string name="sort_providers">Most providers</string>
+    <string name="sort_name">Name A–Z</string>
+    <string name="sort_default">Network default</string>
+    <string name="sort_button">Sort: %1$s</string>
+    <string name="filter_label">Filter</string>
+    <string name="filter_all">All</string>
+    <string name="filter_countries">Countries only</string>
+    <string name="filter_cities">Cities &amp; regions</string>
+    <string name="filter_button">Filter: %1$s</string>
+    <string name="loading_nodes">Loading the node list…</string>
 </resources>

@@ -10,7 +10,6 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.pm.PackageManager;
 import android.content.pm.ServiceInfo;
-import android.net.ConnectivityManager;
 import android.net.VpnService;
 import android.os.Build;
 import android.os.Handler;
@@ -65,6 +64,11 @@ public final class TunnelService extends VpnService {
         }
     };
 
+    // the platform's tether constants, hidden from the public SDK since they moved to TetheringManager
+    private static final String ACTION_TETHER_STATE_CHANGED = "android.net.conn.TETHER_STATE_CHANGED";
+    private static final String EXTRA_ACTIVE_TETHER = "tetherArray";
+    private static final String EXTRA_ACTIVE_LOCAL_ONLY = "android.net.extra.ACTIVE_LOCAL_ONLY";
+
     private final Handler main = new Handler(Looper.getMainLooper());
     private TunnelController controller;
     private VpnTunBridge vpn;
@@ -110,18 +114,15 @@ public final class TunnelService extends VpnService {
             @Override
             public void onReceive(Context context, Intent intent) {
                 try {
-                    java.util.ArrayList<?> active = intent.getStringArrayListExtra(
-                            ConnectivityManager.EXTRA_ACTIVE_TETHER);
                     platformTethered.clear();
-                    if (active != null) for (Object name : active) {
-                        if (name != null) platformTethered.add(String.valueOf(name));
-                    }
+                    collect(intent, EXTRA_ACTIVE_TETHER);
+                    collect(intent, EXTRA_ACTIVE_LOCAL_ONLY);
                 } catch (Throwable ignored) {}
                 reportTetherInterfaces();
             }
         };
         try {
-            IntentFilter filter = new IntentFilter(ConnectivityManager.ACTION_TETHER_STATE_CHANGED);
+            IntentFilter filter = new IntentFilter(ACTION_TETHER_STATE_CHANGED);
             androidx.core.content.ContextCompat.registerReceiver(this, tetherReceiver, filter,
                     androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED);
         } catch (Throwable ignored) {
@@ -144,6 +145,13 @@ public final class TunnelService extends VpnService {
         } catch (Throwable ignored) {
             // the next poll reports again
         }
+    }
+
+    private void collect(Intent intent, String extra) {
+        try {
+            java.util.ArrayList<String> names = intent.getStringArrayListExtra(extra);
+            if (names != null) platformTethered.addAll(names);
+        } catch (Throwable ignored) {}
     }
 
     private void stopTetherReporting() {

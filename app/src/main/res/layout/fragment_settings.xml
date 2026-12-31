@@ -313,18 +313,6 @@
                     android:text="@string/action_save"
                     android:textAllCaps="false" />
 
-                <com.google.android.material.materialswitch.MaterialSwitch
-                    android:id="@+id/opt_hotspot_proxy"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="@dimen/space_s"
-                    android:text="@string/opt_hotspot_proxy" />
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="@string/opt_hotspot_proxy_help"
-                    android:textAppearance="@style/Widget.UrVpn.Label" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
@@ -333,8 +321,7 @@
             android:id="@+id/hotspot_proxy_card"
             style="@style/Widget.UrVpn.Card"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:visibility="gone">
+            android:layout_height="wrap_content">
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -342,11 +329,23 @@
                 android:orientation="vertical"
                 android:padding="@dimen/space_l">
 
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/opt_hotspot_proxy"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/card_hotspot_title" />
+
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="@string/card_hotspot_title"
-                    android:textAppearance="@style/TextAppearance.Material3.TitleMedium" />
+                    android:text="@string/opt_hotspot_proxy_help"
+                    android:textAppearance="@style/Widget.UrVpn.Label" />
+
+                <LinearLayout
+                    android:id="@+id/hotspot_proxy_body"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical">
 
                 <TextView
                     android:id="@+id/hotspot_proxy_status"
@@ -396,6 +395,7 @@
                     android:layout_marginTop="@dimen/space_s"
                     android:text="@string/hotspot_proxy_new_credentials"
                     android:textAllCaps="false" />
+                </LinearLayout>
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 

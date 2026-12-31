@@ -53,6 +53,7 @@ public final class SettingsFragment extends Fragment {
 
     // the hotspot proxy card
     private View hotspotProxyCard;
+    private View hotspotProxyBody;
     private TextView hotspotProxyStatus;
     private TextView hotspotProxyDetails;
     private TextView hotspotProxyDevicesTitle;
@@ -87,6 +88,7 @@ public final class SettingsFragment extends Fragment {
         // the hotspot proxy: applies at once (it is a leg of the running tunnel, not a device option)
         MaterialSwitch hotspotProxy = v.findViewById(R.id.opt_hotspot_proxy);
         hotspotProxyCard = v.findViewById(R.id.hotspot_proxy_card);
+        hotspotProxyBody = v.findViewById(R.id.hotspot_proxy_body);
         hotspotProxyStatus = v.findViewById(R.id.hotspot_proxy_status);
         hotspotProxyDetails = v.findViewById(R.id.hotspot_proxy_details);
         hotspotProxyDevicesTitle = v.findViewById(R.id.hotspot_proxy_devices_title);
@@ -200,7 +202,7 @@ public final class SettingsFragment extends Fragment {
         if (json.equals(lastProxyJson) && pref == lastProxyPref) return;
         lastProxyJson = json;
         lastProxyPref = pref;
-        hotspotProxyCard.setVisibility(pref ? View.VISIBLE : View.GONE);
+        hotspotProxyBody.setVisibility(pref ? View.VISIBLE : View.GONE);
         if (!pref) return;
 
         JSONObject p = null;

@@ -221,4 +221,16 @@
     <string name="hotspot_proxy_new_credentials_confirm">Buat kredensial baru? Semua perangkat yang tersambung diputus dan harus masuk lagi dengan kredensial baru.</string>
     <string name="hotspot_proxy_no_devices">Belum ada perangkat yang bergabung. Atur proxynya di perangkat klien.</string>
     <string name="hotspot_proxy_off_hint">Nyalakan tunnel untuk memulai proxy hotspot.</string>
+    <!-- Locations: sort, filter, loading -->
+    <string name="sort_label">Urutkan</string>
+    <string name="sort_providers">Provider terbanyak</string>
+    <string name="sort_name">Nama A–Z</string>
+    <string name="sort_default">Bawaan jaringan</string>
+    <string name="sort_button">Urutkan: %1$s</string>
+    <string name="filter_label">Filter</string>
+    <string name="filter_all">Semua</string>
+    <string name="filter_countries">Hanya negara</string>
+    <string name="filter_cities">Kota &amp; wilayah</string>
+    <string name="filter_button">Filter: %1$s</string>
+    <string name="loading_nodes">Memuat daftar node…</string>
 </resources>
