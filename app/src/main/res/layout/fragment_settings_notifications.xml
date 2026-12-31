@@ -39,25 +39,25 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="@dimen/space_s"
-                    android:text="@string/notif_connected_title" />
+                    android:text="@string/notif_switch_connected" />
 
                 <com.google.android.material.materialswitch.MaterialSwitch
                     android:id="@+id/notif_disconnected"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="@string/notif_disconnected_title" />
+                    android:text="@string/notif_switch_disconnected" />
 
                 <com.google.android.material.materialswitch.MaterialSwitch
                     android:id="@+id/notif_errors"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="@string/notif_errors_title" />
+                    android:text="@string/notif_switch_errors" />
 
                 <com.google.android.material.materialswitch.MaterialSwitch
                     android:id="@+id/notif_hotspot_join"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="@string/notif_hotspot_join_title" />
+                    android:text="@string/notif_switch_hotspot" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/notif_channels_button"

@@ -253,9 +253,9 @@
     <string name="notif_event_hotspot_join_title">Device joined the hotspot</string>
     <string name="notif_event_hotspot_join_text">%1$d devices now ride the tunnel.</string>
     <string name="notif_settings_help">Realtime tunnel events. The status notice keeps running while the tunnel is up.</string>
-    <string name="notif_connected_title">When connected</string>
-    <string name="notif_disconnected_title">When disconnected</string>
-    <string name="notif_errors_title">On errors</string>
-    <string name="notif_hotspot_join_title">Hotspot device joins</string>
+    <string name="notif_switch_connected">When connected</string>
+    <string name="notif_switch_disconnected">When disconnected</string>
+    <string name="notif_switch_errors">On errors</string>
+    <string name="notif_switch_hotspot">Hotspot device joins</string>
     <string name="notif_channels_button">System channel settings</string>
 </resources>

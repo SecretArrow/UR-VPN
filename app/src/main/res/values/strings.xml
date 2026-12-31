@@ -262,9 +262,9 @@
     <string name="notif_event_hotspot_join_title">Perangkat bergabung ke hotspot</string>
     <string name="notif_event_hotspot_join_text">Sekarang ada %1$d perangkat yang ikut tunnel.</string>
     <string name="notif_settings_help">Kejadian realtime dari tunnel. Notifikasi status tetap berjalan selama tunnel aktif.</string>
-    <string name="notif_connected_title">Saat tersambung</string>
-    <string name="notif_disconnected_title">Saat terputus</string>
-    <string name="notif_errors_title">Saat ada galat</string>
-    <string name="notif_hotspot_join_title">Perangkat hotspot bergabung</string>
+    <string name="notif_switch_connected">Saat tersambung</string>
+    <string name="notif_switch_disconnected">Saat terputus</string>
+    <string name="notif_switch_errors">Saat ada galat</string>
+    <string name="notif_switch_hotspot">Perangkat hotspot bergabung</string>
     <string name="notif_channels_button">Pengaturan channel sistem</string>
 </resources>
