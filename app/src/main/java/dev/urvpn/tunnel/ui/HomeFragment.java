@@ -111,6 +111,12 @@ public final class HomeFragment extends Fragment implements TunnelController.Lis
         connectButton.setOnClickListener(view -> onConnectClicked());
         rotateButton.setOnClickListener(view -> controller.rotate());
         checkIpButton.setOnClickListener(view -> controller.checkExitIp());
+        v.findViewById(R.id.stats_daily).setOnClickListener(view ->
+                startActivity(new android.content.Intent(requireContext(), DailyStatsActivity.class)));
+        v.findViewById(R.id.stats_weekly).setOnClickListener(view ->
+                startActivity(new android.content.Intent(requireContext(), WeeklyStatsActivity.class)));
+        v.findViewById(R.id.stats_monthly).setOnClickListener(view ->
+                startActivity(new android.content.Intent(requireContext(), MonthlyStatsActivity.class)));
         destinationButton.setOnClickListener(view -> {
             try {
                 ((com.google.android.material.bottomnavigation.BottomNavigationView)

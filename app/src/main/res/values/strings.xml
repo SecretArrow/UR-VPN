@@ -233,4 +233,38 @@
     <string name="filter_cities">Kota &amp; wilayah</string>
     <string name="filter_button">Filter: %1$s</string>
     <string name="loading_nodes">Memuat daftar node…</string>
+    <!-- Settings hub and categories -->
+    <string name="settings_hub_hint">Setiap kategori pengaturan dibuka di layarnya sendiri.</string>
+    <string name="settings_cat_credentials">Kredensial &amp; API key</string>
+    <string name="settings_cat_tunnel">VPN perangkat &amp; opsi tunnel</string>
+    <string name="settings_cat_hotspot">Proxy hotspot</string>
+    <string name="settings_cat_notifications">Notifikasi</string>
+    <string name="settings_cat_history">Riwayat IP</string>
+    <string name="settings_cat_about">Tentang</string>
+
+    <!-- Usage statistics -->
+    <string name="card_stats_title">Statistik penggunaan</string>
+    <string name="stats_daily_title">Harian (7 hari)</string>
+    <string name="stats_weekly_title">Mingguan (8 minggu)</string>
+    <string name="stats_monthly_title">Bulanan (6 bulan)</string>
+    <string name="usage_total_title">Total periode ini</string>
+    <string name="usage_stats_line">%1$d sesi · %2$s data</string>
+    <string name="usage_empty">Belum ada data tercatat. Gunakan tunnel untuk mulai merekam.</string>
+
+    <!-- Realtime notifications -->
+    <string name="notif_events_channel_name">Kejadian tunnel</string>
+    <string name="notif_events_channel_desc">Pemberitahuan realtime: tersambung, terputus, galat, dan perangkat hotspot bergabung.</string>
+    <string name="notif_event_connected_title">Tersambung · %1$s</string>
+    <string name="notif_event_exit_pending">IP exit sedang diperiksa…</string>
+    <string name="notif_event_exit_ip">IP exit: %1$s</string>
+    <string name="notif_event_disconnected_title">Tunnel terputus</string>
+    <string name="notif_event_error_title">Tunnel bermasalah</string>
+    <string name="notif_event_hotspot_join_title">Perangkat bergabung ke hotspot</string>
+    <string name="notif_event_hotspot_join_text">Sekarang ada %1$d perangkat yang ikut tunnel.</string>
+    <string name="notif_settings_help">Kejadian realtime dari tunnel. Notifikasi status tetap berjalan selama tunnel aktif.</string>
+    <string name="notif_connected_title">Saat tersambung</string>
+    <string name="notif_disconnected_title">Saat terputus</string>
+    <string name="notif_errors_title">Saat ada galat</string>
+    <string name="notif_hotspot_join_title">Perangkat hotspot bergabung</string>
+    <string name="notif_channels_button">Pengaturan channel sistem</string>
 </resources>

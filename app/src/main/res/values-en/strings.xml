@@ -224,4 +224,38 @@
     <string name="filter_cities">Cities &amp; regions</string>
     <string name="filter_button">Filter: %1$s</string>
     <string name="loading_nodes">Loading the node list…</string>
+    <!-- Settings hub and categories -->
+    <string name="settings_hub_hint">Every settings category opens on its own screen.</string>
+    <string name="settings_cat_credentials">Credentials &amp; API keys</string>
+    <string name="settings_cat_tunnel">Device VPN &amp; tunnel options</string>
+    <string name="settings_cat_hotspot">Hotspot proxy</string>
+    <string name="settings_cat_notifications">Notifications</string>
+    <string name="settings_cat_history">IP history</string>
+    <string name="settings_cat_about">About</string>
+
+    <!-- Usage statistics -->
+    <string name="card_stats_title">Usage statistics</string>
+    <string name="stats_daily_title">Daily (7 days)</string>
+    <string name="stats_weekly_title">Weekly (8 weeks)</string>
+    <string name="stats_monthly_title">Monthly (6 months)</string>
+    <string name="usage_total_title">Total this period</string>
+    <string name="usage_stats_line">%1$d sessions · %2$s of data</string>
+    <string name="usage_empty">Nothing recorded yet. Use the tunnel to start recording.</string>
+
+    <!-- Realtime notifications -->
+    <string name="notif_events_channel_name">Tunnel events</string>
+    <string name="notif_events_channel_desc">Realtime notices: connected, disconnected, errors, and hotspot devices joining.</string>
+    <string name="notif_event_connected_title">Connected · %1$s</string>
+    <string name="notif_event_exit_pending">Checking the exit IP…</string>
+    <string name="notif_event_exit_ip">Exit IP: %1$s</string>
+    <string name="notif_event_disconnected_title">Tunnel disconnected</string>
+    <string name="notif_event_error_title">Tunnel problem</string>
+    <string name="notif_event_hotspot_join_title">Device joined the hotspot</string>
+    <string name="notif_event_hotspot_join_text">%1$d devices now ride the tunnel.</string>
+    <string name="notif_settings_help">Realtime tunnel events. The status notice keeps running while the tunnel is up.</string>
+    <string name="notif_connected_title">When connected</string>
+    <string name="notif_disconnected_title">When disconnected</string>
+    <string name="notif_errors_title">On errors</string>
+    <string name="notif_hotspot_join_title">Hotspot device joins</string>
+    <string name="notif_channels_button">System channel settings</string>
 </resources>

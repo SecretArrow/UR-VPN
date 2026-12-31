@@ -67,6 +67,25 @@ public final class AppPrefs {
     public int locationsFilter() { return p.getInt("locations_filter", 0); }
     public void locationsFilter(int v) { p.edit().putInt("locations_filter", v).apply(); }
 
+    // ---- background + notifications ----
+
+    /** The tunnel was on when the process last stopped: the boot brings it back. */
+    public boolean wasRunning() { return p.getBoolean("was_running", false); }
+    public void wasRunning(boolean v) { p.edit().putBoolean("was_running", v).apply(); }
+
+    /** The realtime event switches. */
+    public boolean notifConnected() { return p.getBoolean("notif_connected", true); }
+    public void notifConnected(boolean v) { p.edit().putBoolean("notif_connected", v).apply(); }
+
+    public boolean notifDisconnected() { return p.getBoolean("notif_disconnected", true); }
+    public void notifDisconnected(boolean v) { p.edit().putBoolean("notif_disconnected", v).apply(); }
+
+    public boolean notifErrors() { return p.getBoolean("notif_errors", true); }
+    public void notifErrors(boolean v) { p.edit().putBoolean("notif_errors", v).apply(); }
+
+    public boolean notifHotspotJoin() { return p.getBoolean("notif_hotspot_join", true); }
+    public void notifHotspotJoin(boolean v) { p.edit().putBoolean("notif_hotspot_join", v).apply(); }
+
     /** Allow fetch to reach literal private/loopback addresses (off by default). */
     public boolean allowPrivateTargets() { return p.getBoolean("allow_private", false); }
     public void allowPrivateTargets(boolean v) { p.edit().putBoolean("allow_private", v).apply(); }

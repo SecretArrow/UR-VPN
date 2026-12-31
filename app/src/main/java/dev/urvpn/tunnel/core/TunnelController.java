@@ -73,6 +73,12 @@ public final class TunnelController {
     private boolean deviceVpnActive;
     private String deviceVpnError = "";
     private long connectingSince;
+    private final UsageLog usage;
+    private long lastUsageRx = -1;
+    private long lastUsageTx = -1;
+    private boolean lastConnectedForEvents;
+    private boolean lastHadProviders;
+    private int lastHotspotDeviceCount = -1;
     private String lastPublished = "";
     private long lastCapRead;
     private long lastExitIpAttempt;
@@ -88,6 +94,7 @@ public final class TunnelController {
         this.secrets = SecretStore.get(app);
         this.provisioner = new Provisioner(isDebugBuild(app));
         this.history = ExitIpHistory.get(app);
+        this.usage = UsageLog.get(app);
         this.keys = new ApiKeyManager(SecretStore.get(app));
         workerThread = new HandlerThread("ur-tunnel-worker");
         workerThread.start();
@@ -539,6 +546,9 @@ public final class TunnelController {
                     prefs.blockerEnabled(), prefs.singleExit(), prefs.hotspotProxy(), new SessionCallbacks());
             session = ses;
             notifyVpnHost();
+            lastUsageRx = -1;
+            lastUsageTx = -1;
+            lastHadProviders = false;
             // With "avoid used IP" on, ask the SDK for a platform-assigned unique exit. On a free
             // network the platform refuses it (upgrade_required) and the SDK connects as before;
             // on UR Pro the exit is unique within the network and RotateUniqueIp applies.
@@ -583,6 +593,15 @@ public final class TunnelController {
         sessionStartedAt = 0;
         connectingSince = 0;
         speed.reset();
+        prefs.wasRunning(false);
+        lastUsageRx = -1;
+        lastUsageTx = -1;
+        lastHadProviders = false;
+        lastHotspotDeviceCount = -1;
+        if (lastConnectedForEvents) {
+            lastConnectedForEvents = false;
+            NotificationCenter.disconnected(app, "");
+        }
         publish(base().build());
     }
 
@@ -866,6 +885,20 @@ public final class TunnelController {
             b.status = TunnelState.Status.CONNECTED;
             if (sessionStartedAt == 0) sessionStartedAt = System.currentTimeMillis();
             connectingSince = 0;
+            prefs.wasRunning(true);
+            if (lastUsageRx >= 0 && b.rxBytes >= lastUsageRx && b.txBytes >= lastUsageTx) {
+                usage.addDelta(b.rxBytes - lastUsageRx, b.txBytes - lastUsageTx);
+            }
+            lastUsageRx = b.rxBytes;
+            lastUsageTx = b.txBytes;
+            if (!lastHadProviders) {
+                lastHadProviders = true;
+                usage.addSession();
+                if (!lastConnectedForEvents) {
+                    lastConnectedForEvents = true;
+                    NotificationCenter.connected(app, b.destinationLabel, b.exitIp);
+                }
+            }
             b.message = s.message != null && s.message.startsWith("Tidak ada IP exit") && s.exitIpCheckedAt > 0 ? s.message : "";
             if (s.exitIpCheckedAt == 0 && !exitIpCheckRunning
                     && System.currentTimeMillis() - lastExitIpAttempt > 15_000L) {
@@ -896,6 +929,9 @@ public final class TunnelController {
             b.exitIp = "";
             b.exitIpCheckedAt = 0;
             sessionStartedAt = 0;
+            lastUsageRx = -1;
+            lastUsageTx = -1;
+            if (lastHadProviders) lastHadProviders = false;
             if (connectingSince == 0) connectingSince = System.currentTimeMillis();
             speed.reset();
         } else if (ses.windowFailed()) {
@@ -911,8 +947,21 @@ public final class TunnelController {
         if (prefs.hotspotProxy() && ses != null) {
             JSONObject proxy = ses.hotspotProxySnapshot();
             b.hotspotProxyJson = proxy == null ? "" : proxy.toString();
+            if (proxy != null) {
+                org.json.JSONArray joined = proxy.optJSONObject("devices") == null
+                        ? null : proxy.optJSONObject("devices").optJSONArray("connected");
+                int count = joined == null ? 0 : joined.length();
+                if (lastHotspotDeviceCount >= 0 && count > lastHotspotDeviceCount) {
+                    NotificationCenter.hotspotJoin(app, count);
+                }
+                lastHotspotDeviceCount = count;
+            }
         } else {
             b.hotspotProxyJson = "";
+            lastHotspotDeviceCount = -1;
+        }
+        if (b.status == TunnelState.Status.ERROR && s.status != TunnelState.Status.ERROR) {
+            NotificationCenter.error(app, b.message == null ? "" : b.message);
         }
         publish(b.build());
         scheduleTick();

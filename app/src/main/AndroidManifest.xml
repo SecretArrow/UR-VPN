@@ -18,6 +18,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Bring the tunnel back after a reboot when the user left it on. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <application
         android:name=".UrVpnApp"
@@ -60,5 +62,24 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="The user keeps a URnetwork tunnel running in the background and its status notification; it must not be stopped by a dataSync timeout." />
         </service>
+
+        <!-- The usage statistics, one screen per period. -->
+        <activity android:name=".ui.DailyStatsActivity" android:exported="false" />
+        <activity android:name=".ui.WeeklyStatsActivity" android:exported="false" />
+        <activity android:name=".ui.MonthlyStatsActivity" android:exported="false" />
+
+        <!-- The settings categories, one screen each. -->
+        <activity android:name=".ui.CredentialSettingsActivity" android:exported="false" />
+        <activity android:name=".ui.TunnelSettingsActivity" android:exported="false" />
+        <activity android:name=".ui.HotspotSettingsActivity" android:exported="false" />
+        <activity android:name=".ui.NotificationSettingsActivity" android:exported="false" />
+        <activity android:name=".ui.HistorySettingsActivity" android:exported="false" />
+        <activity android:name=".ui.AboutSettingsActivity" android:exported="false" />
+
+        <receiver android:name=".core.BootReceiver" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>

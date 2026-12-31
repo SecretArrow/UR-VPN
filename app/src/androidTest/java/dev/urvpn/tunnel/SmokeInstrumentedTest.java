@@ -67,4 +67,23 @@ public class SmokeInstrumentedTest {
     @Test public void mainActivityLaunches() {
         androidx.test.core.app.ActivityScenario.launch(MainActivity.class);
     }
+
+    /** Every screen the user can reach opens without crashing. */
+    @Test public void allScreensLaunch() {
+        androidx.test.core.app.ActivityScenario.launch(MainActivity.class);
+        Class<?>[] screens = {
+                dev.urvpn.tunnel.ui.DailyStatsActivity.class,
+                dev.urvpn.tunnel.ui.WeeklyStatsActivity.class,
+                dev.urvpn.tunnel.ui.MonthlyStatsActivity.class,
+                dev.urvpn.tunnel.ui.CredentialSettingsActivity.class,
+                dev.urvpn.tunnel.ui.TunnelSettingsActivity.class,
+                dev.urvpn.tunnel.ui.HotspotSettingsActivity.class,
+                dev.urvpn.tunnel.ui.NotificationSettingsActivity.class,
+                dev.urvpn.tunnel.ui.HistorySettingsActivity.class,
+                dev.urvpn.tunnel.ui.AboutSettingsActivity.class,
+        };
+        for (Class<?> screen : screens) {
+            androidx.test.core.app.ActivityScenario.launch(screen);
+        }
+    }
 }

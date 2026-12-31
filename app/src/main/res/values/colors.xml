@@ -1,16 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="brand">#1B5E4B</color>
-    <color name="brand_dark">#0E3A2E</color>
-    <color name="brand_light">#E3F1EC</color>
-    <color name="accent">#19A974</color>
-    <color name="danger">#B3261E</color>
+    <!-- A flat, warm palette: off-white surfaces, slate text, one confident orange accent. -->
+    <color name="brand">#FD7D00</color>
+    <color name="brand_dark">#3A2E1B</color>
+    <color name="brand_light">#FFEAD6</color>
+    <color name="accent">#33A06F</color>
+    <color name="danger">#E01B24</color>
     <color name="warn">#9A6B00</color>
     <color name="surface">#FFFFFF</color>
-    <color name="background">#F4F7F5</color>
-    <color name="text_primary">#12201B</color>
-    <color name="text_secondary">#4A5A54</color>
-    <color name="connected">#19A974</color>
-    <color name="connecting">#D08A00</color>
-    <color name="stopped">#6B7772</color>
+    <color name="background">#F7F5F2</color>
+    <color name="card_stroke">#E8E3DC</color>
+    <color name="text_primary">#2E2A26</color>
+    <color name="text_secondary">#6E675E</color>
+    <color name="connected">#2FB379</color>
+    <color name="connecting">#E5A50A</color>
+    <color name="stopped">#8A8378</color>
+    <color name="status_bar">#2B2825</color>
 </resources>

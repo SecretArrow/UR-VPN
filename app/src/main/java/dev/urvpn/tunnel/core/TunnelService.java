@@ -292,16 +292,8 @@ public final class TunnelService extends VpnService {
     }
 
     private void createChannel() {
-        NotificationManager nm = getSystemService(NotificationManager.class);
-        if (nm == null || nm.getNotificationChannel(CHANNEL_ID) != null) return;
-        NotificationChannel channel = new NotificationChannel(CHANNEL_ID,
-                getString(R.string.notif_channel_name), NotificationManager.IMPORTANCE_LOW);
-        channel.setDescription(getString(R.string.notif_channel_desc));
-        channel.setShowBadge(false);
-        channel.enableLights(false);
-        channel.enableVibration(false);
-        channel.setSound(null, null);
-        nm.createNotificationChannel(channel);
+        // both channels live in the one notification system
+        NotificationCenter.createChannels(this);
     }
 
     private void updateNotification(TunnelState s) {
