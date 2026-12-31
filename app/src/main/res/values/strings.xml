@@ -44,7 +44,7 @@
 
     <!-- locations -->
     <string name="hint_search_location">Cari negara, wilayah, atau kota</string>
-    <string name="locations_hint">Ketik untuk mencari (mis. \"Jakarta\", \"Japan\"). Kosongkan untuk melihat semua negara.</string>
+    <string name="locations_hint">Ketuk lokasi untuk langsung memakainya — VPN tersambung ke sana. Ketuk angka provider-nya untuk memilih node tertentu.</string>
     <string name="locations_loading">Memuat daftar lokasi…</string>
     <string name="locations_error">Gagal memuat lokasi: %1$s</string>
     <string name="locations_need_login">Masuk terlebih dahulu (Pengaturan) untuk melihat lokasi.</string>
@@ -197,6 +197,8 @@
     <string name="action_keep_waiting">Tetap tunggu</string>
     <string name="opt_device_vpn">VPN seluruh perangkat (Android VPN)</string>
     <string name="opt_device_vpn_help">Semua aplikasi dialirkan lewat tunnel dan Android menampilkan ikon kunci VPN. Berlaku pada koneksi berikutnya. Jaringan lokal (router, printer, cast) tetap langsung.</string>
+    <string name="pick_node">Pilih node</string>
+    <string name="action_retry">Coba lagi</string>
     <string name="providers_error_upgrade">Lokasi ini hanya tersedia di paket berbayar URnetwork. Pilih lokasi lain atau "Terbaik tersedia".</string>
     <string name="notif_device_vpn">VPN</string>
 </resources>

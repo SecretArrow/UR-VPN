@@ -1,11 +1,6 @@
 package dev.urvpn.tunnel.ui;
 
-import android.Manifest;
-import android.content.Intent;
-import android.content.pm.PackageManager;
 import android.graphics.drawable.Drawable;
-import android.net.VpnService;
-import android.os.Build;
 import android.os.Bundle;
 import android.text.TextUtils;
 import android.view.LayoutInflater;
@@ -15,8 +10,6 @@ import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
-import androidx.activity.result.ActivityResultLauncher;
-import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
@@ -76,23 +69,7 @@ public final class HomeFragment extends Fragment implements TunnelController.Lis
     private LinearLayout dashHistoryList;
     private String lastProvidersJson = "";
     private int lastHistoryStamp;
-    private boolean notificationAsked;
     private boolean stallOffered;
-
-    /** The system's VPN consent dialog; a grant is remembered by the platform. */
-    private final ActivityResultLauncher<Intent> vpnConsent =
-            registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result -> {
-                if (result.getResultCode() == android.app.Activity.RESULT_OK) {
-                    connectNow();
-                } else {
-                    new MaterialAlertDialogBuilder(requireContext())
-                            .setTitle(R.string.vpn_declined_title)
-                            .setMessage(R.string.vpn_declined_message)
-                            .setPositiveButton(R.string.vpn_declined_continue, (d, w) -> connectNow())
-                            .setNegativeButton(R.string.action_cancel, null)
-                            .show();
-                }
-            });
 
     @Nullable
     @Override
@@ -151,73 +128,8 @@ public final class HomeFragment extends Fragment implements TunnelController.Lis
             TunnelService.stop(requireContext());
             return;
         }
-        // the device-wide VPN needs the platform's one-time consent
-        if (controller.prefs().deviceVpn()) {
-            try {
-                Intent prepare = VpnService.prepare(requireContext());
-                if (prepare != null) {
-                    vpnConsent.launch(prepare);
-                    return;
-                }
-            } catch (Throwable ignored) {
-                // no consent possible: connect with the app's own tunnel only
-            }
-        }
-        if (Build.VERSION.SDK_INT >= 33 && !notificationAsked
-                && ContextCompat.checkSelfPermission(requireContext(), Manifest.permission.POST_NOTIFICATIONS)
-                != PackageManager.PERMISSION_GRANTED) {
-            notificationAsked = true;
-            requestNotificationPermission();
-            return;
-        }
-        connectNow();
-    }
-
-    /** Starts the tunnel and its foreground service (the VPN leg follows inside the service). */
-    private void connectNow() {
-        controller.start();
-        TunnelService.start(requireContext());
-    }
-
-    /** Three-state flow: check, explain, then ask; a permanent denial points to the app settings. */
-    private void requestNotificationPermission() {
-        if (shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)) {
-            new MaterialAlertDialogBuilder(requireContext())
-                    .setMessage(R.string.notif_permission_rationale)
-                    .setPositiveButton(android.R.string.ok, (d, w) ->
-                            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 701))
-                    .setNegativeButton(R.string.action_cancel, (d, w) -> {
-                        controller.start();
-                        TunnelService.start(requireContext());
-                    })
-                    .show();
-        } else {
-            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 701);
-        }
-    }
-
-    @Override
-    public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
-        if (requestCode != 701) return;
-        boolean granted = grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED;
-        if (granted) {
-            TunnelService.start(requireContext());
-        } else if (!shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)) {
-            new MaterialAlertDialogBuilder(requireContext())
-                    .setMessage(R.string.notif_permission_rationale)
-                    .setPositiveButton(R.string.notif_permission_settings, (d, w) -> {
-                        try {
-                            startActivity(new android.content.Intent(
-                                    android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                                    android.net.Uri.fromParts("package", requireContext().getPackageName(), null)));
-                        } catch (Throwable ignored) {}
-                    })
-                    .setNegativeButton(R.string.action_cancel, null)
-                    .show();
-        }
-        // the tunnel starts regardless: the notification only decorates the background state
-        controller.start();
+        // the whole consent/permission flow lives in the activity, shared with Locations
+        ((MainActivity) requireActivity()).connect();
     }
 
     @Override

@@ -1,16 +1,27 @@
 package dev.urvpn.tunnel.ui;
 
+import android.Manifest;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.net.VpnService;
+import android.os.Build;
 import android.os.Bundle;
+import android.provider.Settings;
 import android.view.View;
 
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.content.ContextCompat;
 import androidx.fragment.app.Fragment;
 
 import com.google.android.material.bottomnavigation.BottomNavigationView;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 import dev.urvpn.tunnel.R;
 import dev.urvpn.tunnel.core.TunnelController;
+import dev.urvpn.tunnel.core.TunnelService;
 
 /** One activity, four screens; the tunnel outlives screen changes because it is app-scoped. */
 public final class MainActivity extends AppCompatActivity {
@@ -20,6 +31,41 @@ public final class MainActivity extends AppCompatActivity {
     private static final String TAG_SETTINGS = "settings";
 
     private TunnelController controller;
+    private boolean notificationAsked;
+
+    /** The platform's VPN consent dialog; a grant is remembered by the system. */
+    private final ActivityResultLauncher<Intent> vpnConsent =
+            registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result -> {
+                if (result.getResultCode() == RESULT_OK) {
+                    askNotificationsThenConnect();
+                } else {
+                    new MaterialAlertDialogBuilder(this)
+                            .setTitle(R.string.vpn_declined_title)
+                            .setMessage(R.string.vpn_declined_message)
+                            .setPositiveButton(R.string.vpn_declined_continue, (d, w) -> askNotificationsThenConnect())
+                            .setNegativeButton(R.string.action_cancel, null)
+                            .show();
+                }
+            });
+
+    /** The notification permission; the tunnel starts regardless of the answer. */
+    private final ActivityResultLauncher<String> notificationPermission =
+            registerForActivityResult(new ActivityResultContracts.RequestPermission(), granted -> {
+                if (!granted && !shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)) {
+                    // permanently denied: point at the settings, then connect anyway
+                    new MaterialAlertDialogBuilder(this)
+                            .setMessage(R.string.notif_permission_rationale)
+                            .setPositiveButton(R.string.notif_permission_settings, (d, w) -> {
+                                try {
+                                    startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                            android.net.Uri.fromParts("package", getPackageName(), null)));
+                                } catch (Throwable ignored) {}
+                            })
+                            .setNegativeButton(R.string.action_cancel, null)
+                            .show();
+                }
+                connectTunnel();
+            });
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -40,6 +86,58 @@ public final class MainActivity extends AppCompatActivity {
             nav.setSelectedItemId(R.id.nav_home);
             show(TAG_HOME, HomeFragment.class);
         }
+    }
+
+    /**
+     * The one connect flow for the whole app: the platform's VPN consent, then the notification
+     * permission, then the tunnel itself. Every screen that starts a connection goes through
+     * here so the flow behaves the same everywhere.
+     */
+    public void connect() {
+        if (controller.prefs().deviceVpn()) {
+            try {
+                Intent prepare = VpnService.prepare(this);
+                if (prepare != null) {
+                    vpnConsent.launch(prepare);
+                    return;
+                }
+            } catch (Throwable ignored) {
+                // no consent possible: connect with the app's own tunnel only
+            }
+        }
+        askNotificationsThenConnect();
+    }
+
+    private void askNotificationsThenConnect() {
+        if (Build.VERSION.SDK_INT >= 33 && !notificationAsked
+                && ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+                != PackageManager.PERMISSION_GRANTED) {
+            notificationAsked = true;
+            if (shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)) {
+                new MaterialAlertDialogBuilder(this)
+                        .setMessage(R.string.notif_permission_rationale)
+                        .setPositiveButton(android.R.string.ok, (d, w) ->
+                                notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS))
+                        .setNegativeButton(R.string.action_cancel, (d, w) -> connectTunnel())
+                        .show();
+            } else {
+                notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS);
+            }
+            return;
+        }
+        connectTunnel();
+    }
+
+    private void connectTunnel() {
+        controller.start();
+        TunnelService.start(this);
+    }
+
+    /** Shows the Home tab (after picking a location, so the connection is visible). */
+    public void showHome() {
+        try {
+            ((BottomNavigationView) findViewById(R.id.bottom_nav)).setSelectedItemId(R.id.nav_home);
+        } catch (Throwable ignored) {}
     }
 
     private void show(String tag, Class<? extends Fragment> cls) {

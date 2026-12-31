@@ -26,7 +26,7 @@ berputar ke dalam tunnel.
 | **VPN perangkat penuh (VpnService)** | Ikon kunci VPN di status bar, terdaftar di Pengaturan → VPN, *Always-on VPN* didukung. Paket TUN dikonfigurasi dari SDK (`tunnelLocalAddress`, DNS mask, MTU 1280, route capture) dan dijembatani dua arah: TUN → `DeviceLocal.sendPacket` → NAT SDK → exit provider, dan balasan → listener `ReceivePacket` → TUN. Bisa dimatikan per-app di Pengaturan (mode in-app). |
 | Kill switch | Selama TUN aktif, trafik publik hanya bisa lewat tunnel: window provider hilang = aplikasi lain gagal terhubung (fail-closed), bukan bocor ke IP asli. |
 | **Mode aman terkunci** | Mode berbagi koneksi (provider) **selalu mati**, jalur *direct* (bocor IP asli) **selalu mati**, enkripsi post-quantum **selalu on**. Dicek setiap detik; gagal → koneksi diputus. |
-| Pilih lokasi | Negara / wilayah / kota (115 negara saat pengujian) + **provider (node exit)** spesifik. |
+| Pilih lokasi | Negara / wilayah / kota (115 negara saat pengujian). **Ketuk lokasi = langsung dipakai**: tujuan tersimpan dan VPN langsung tersambung ke sana (tab Home terbuka otomatis). Ingin node spesifik? Ketuk chip jumlah provider di baris lokasi — pilih node, atau **Coba lagi** bila daftar gagal dimuat (pemakaian lokasi tidak pernah terblokir oleh daftar node). |
 | **Hindari IP yang sudah dipakai** | Setelah terhubung, app membaca IP exit lewat tunnel. Jika IP ada di riwayat → pindah ke provider lain (maks. N percobaan). Pada network UR Pro, fitur *Unique IP* asli SDK ikut diaktifkan (`RotateUniqueIp`). |
 | Ganti IP (rotate) | Tombol "Ganti IP" di dashboard / notifikasi; `TunnelController.rotate()`. |
 | Blokir iklan/tracker/malware | `SetBlockerEnabled` SDK (default on). |

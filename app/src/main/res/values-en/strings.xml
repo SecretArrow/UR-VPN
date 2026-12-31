@@ -42,7 +42,7 @@
     <string name="client_limit_retry">Retry at %1$s UTC</string>
 
     <string name="hint_search_location">Search country, region or city</string>
-    <string name="locations_hint">Type to search (e.g. \"Jakarta\", \"Japan\"). Leave empty to list every country.</string>
+    <string name="locations_hint">Tap a location to use it right away — the VPN connects there. Tap the provider count to pick a specific node.</string>
     <string name="locations_loading">Loading locations…</string>
     <string name="locations_error">Could not load locations: %1$s</string>
     <string name="locations_need_login">Sign in first (Settings) to list locations.</string>
@@ -188,6 +188,8 @@
     <string name="action_keep_waiting">Keep waiting</string>
     <string name="opt_device_vpn">Device-wide VPN (Android VPN)</string>
     <string name="opt_device_vpn_help">Every app flows through the tunnel and Android shows the VPN key icon. Applies to the next connection. The local network (router, printer, cast) stays direct.</string>
+    <string name="pick_node">Pick a node</string>
+    <string name="action_retry">Retry</string>
     <string name="providers_error_upgrade">This location is only available on a paid URnetwork plan. Pick another location or Best available.</string>
     <string name="notif_device_vpn">VPN</string>
 </resources>

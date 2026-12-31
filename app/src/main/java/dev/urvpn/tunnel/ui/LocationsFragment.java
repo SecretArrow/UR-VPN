@@ -111,16 +111,45 @@ public final class LocationsFragment extends Fragment {
         });
     }
 
+    /**
+     * Picking a place means using it: the destination applies at once and, when the tunnel is
+     * idle, connects with it right away. No provider list stands between the user and the
+     * location — the SDK chooses the exits inside it.
+     */
     private void onPicked(LocationEntry entry) {
         if ("best_available".equals(entry.type)) {
             controller.setDestination(destinationJson("best_available", "", "", "", "", "", ""), "");
-            return;
+        } else {
+            controller.setDestination(entry.toJson(), "");
         }
+        dev.urvpn.tunnel.core.TunnelState s = controller.state();
+        if (!s.isBusy() && !s.isConnected() && s.status != dev.urvpn.tunnel.core.TunnelState.Status.SIGNED_OUT) {
+            ((MainActivity) requireActivity()).connect();
+        }
+        ((MainActivity) requireActivity()).showHome();
+    }
+
+    /**
+     * The optional node picker: lists the location's exit nodes so one can be pinned. When the
+     * list cannot be loaded, the location stays usable (it was already applied) — the dialog
+     * only offers a retry.
+     */
+    private void onPickNode(LocationEntry entry) {
+        if ("best_available".equals(entry.type)) return;
         final String json = entry.toJson().toString();
-        String[] autoLabel = new String[]{getString(R.string.provider_auto)};
-        final List<ProviderEntry>[] holders = new List[]{new ArrayList<>()};
         controller.providers(entry.locationId, false, (providers, err) -> {
             if (getView() == null) return;
+            if (err != null) {
+                new MaterialAlertDialogBuilder(requireContext())
+                        .setTitle(R.string.provider_pick_title)
+                        .setMessage(getString(R.string.provider_pick_message) + "\n\n" + providerErrorText(err))
+                        .setPositiveButton(R.string.action_retry, (d, w) -> onPickNode(entry))
+                        .setNegativeButton(R.string.action_cancel, null)
+                        .show();
+                return;
+            }
+            String[] autoLabel = new String[]{getString(R.string.provider_auto)};
+            final List<ProviderEntry>[] holders = new List[]{new ArrayList<>()};
             List<String> labels = new ArrayList<>();
             labels.add(autoLabel[0]);
             holders[0] = providers == null ? new ArrayList<>() : providers;
@@ -128,12 +157,9 @@ public final class LocationsFragment extends Fragment {
                 String speed = p.estimatedBytesPerSecond > 0 ? " · " + getString(R.string.provider_speed, BytesFormat.format(p.estimatedBytesPerSecond) + "/s") : "";
                 labels.add(p.flagEmoji() + " " + p.label() + speed);
             }
-            String message = getString(R.string.provider_pick_message);
-            String error = providerErrorText(err);
-            if (error != null) message += "\n" + error;
             new MaterialAlertDialogBuilder(requireContext())
                     .setTitle(R.string.provider_pick_title)
-                    .setMessage(message)
+                    .setMessage(getString(R.string.provider_pick_message))
                     .setItems(labels.toArray(new CharSequence[0]), (dialog, which) -> {
                         if (which == 0) {
                             controller.setDestination(toJson(json), "");
@@ -233,7 +259,10 @@ public final class LocationsFragment extends Fragment {
             } catch (Exception ex) {
                 ((android.widget.RadioButton) radio).setChecked(false);
             }
+            // tapping the row uses the place; tapping the count chip picks a specific node
             itemView.setOnClickListener(v -> onPicked(e));
+            count.setOnClickListener(v -> onPickNode(e));
+            count.setClickable(true);
         }
     }
 }
