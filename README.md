@@ -29,6 +29,7 @@ berputar ke dalam tunnel.
 | Pilih lokasi | Negara / wilayah / kota (115 negara saat pengujian). **Ketuk lokasi = langsung dipakai**: tujuan tersimpan dan VPN langsung tersambung ke sana (tab Home terbuka otomatis). Ingin node spesifik? Ketuk chip jumlah provider di baris lokasi — pilih node, atau **Coba lagi** bila daftar gagal dimuat (pemakaian lokasi tidak pernah terblokir oleh daftar node). |
 | **Hindari IP yang sudah dipakai** | Setelah terhubung, app membaca IP exit lewat tunnel. Jika IP ada di riwayat → pindah ke provider lain (maks. N percobaan). Pada network UR Pro, fitur *Unique IP* asli SDK ikut diaktifkan (`RotateUniqueIp`). |
 | Ganti IP (rotate) | Tombol "Ganti IP" di dashboard / notifikasi; `TunnelController.rotate()`. |
+| **Proxy hotspot (nirkabel & USB)** | Perangkat yang terhubung ke hotspot Wi-Fi / USB tethering / bluetooth-pan HP ikut lewat tunnel: proxy HTTP + SOCKS5 bawaan SDK URnetwork mendengarkan di alamat hotspot, dengan kredensial yang bisa diganti, daftar perangkat + besar transfer per perangkat, dan tombol putus/izinkan. Semua perangkat memakai satu client (menyalurkan, bukan berbagi internet Anda). Antarmuka tether dilaporkan dari broadcast sistem + pola nama antarmuka Android. |
 | Blokir iklan/tracker/malware | `SetBlockerEnabled` SDK (default on). |
 | Tab URL (native) | Uji akses URL lewat tunnel langsung dari UI Java native: method GET/POST/…, header, body, respons lengkap. Fail-closed: tanpa tunnel, permintaan gagal dengan `tunnel_not_connected` — tidak pernah jatuh ke koneksi biasa. |
 | Kredensial aman | Mode **token server** (API key di server Anda) atau **API key** (disimpan terenkripsi Android Keystore). Tidak ada kunci di source/APK, tidak masuk backup. |
@@ -41,6 +42,7 @@ urvpn-android/
 ├─ app/src/main/java/dev/urvpn/tunnel/
 │  ├─ core/      TunnelController (orkestrator), TunnelSession (SDK), TunnelService (VpnService),
 │  │             VpnTunBridge (TUN ⇄ sendPacket/receivePacket), VpnTunConfig (konfigurasi TUN SDK),
+│  │             TetherIfaces (antarmuka hotspot/USB untuk proxy hotspot SDK),
 │  │             Provisioner (API), TunnelHttp (HTTP/1.1 lewat socket tunnel), UrlPolicy,
 │  │             FreshIpPolicy, ExitIpHistory, SecretStore (Keystore), Jwt, LocationEntry/ProviderEntry
 │  ├─ ui/FetchFragment  tab URL native (uji akses URL lewat tunnel)

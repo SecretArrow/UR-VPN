@@ -192,4 +192,24 @@
     <string name="action_retry">Retry</string>
     <string name="providers_error_upgrade">This location is only available on a paid URnetwork plan. Pick another location or Best available.</string>
     <string name="notif_device_vpn">VPN</string>
+    <!-- Hotspot proxy: share the tunnel with the gadgets on this phone's hotspot -->
+    <string name="opt_hotspot_proxy">Hotspot proxy (share the tunnel with devices)</string>
+    <string name="opt_hotspot_proxy_help">Devices on this phone\'s Wi-Fi hotspot / USB tethering ride the tunnel too: set an HTTP/SOCKS5 proxy on each device with the credentials below. All devices use this one client (consuming the network, never sharing yours).</string>
+    <string name="hotspot_proxy_status_active">Active — devices on this hotspot can join at the following address (HTTP / SOCKS5):</string>
+    <string name="card_hotspot_title">Hotspot proxy</string>
+    <string name="hotspot_proxy_status_waiting">Waiting for the hotspot / USB tethering… turn this phone\'s hotspot on and devices will be detected.</string>
+    <string name="hotspot_proxy_error_listen">Could not listen on the proxy ports (taken by another app). Try turning it off and on.</string>
+    <string name="hotspot_proxy_error_closed">The proxy stopped with the connection; restart it once reconnected.</string>
+    <string name="hotspot_proxy_error_running">The proxy is not running — make sure the tunnel is connected.</string>
+    <string name="hotspot_proxy_credentials">Proxy credentials</string>
+    <string name="hotspot_proxy_help">Instructions for devices</string>
+    <string name="hotspot_proxy_instructions">How to use the tunnel from another device:\n\n1) Connect that device to this phone\'s Wi-Fi hotspot (or USB tethering).\n2) On that device, set a manual proxy with the address &amp; port above (HTTP or SOCKS5) and enter the username + password above.\n\nExamples:\n• Windows/macOS/Linux: system proxy settings, host:port; when asked, enter the username &amp; password.\n• Firefox on a phone: network settings → manual proxy (supports credentials).\n• Telegram: Settings → Data &amp; Storage → Proxy → SOCKS5; host, port, username, password.\n• A proxy/SOCKS app (e.g. SocksDroid on Android) can forward whole apps over SOCKS5 with credentials.\n\nEvery device rides this phone\'s one client and leaves through the same exit node (the location you picked). Destinations are never logged — only the transfer size per device.</string>
+    <string name="hotspot_proxy_devices">Devices on the tunnel</string>
+    <string name="hotspot_proxy_blocked">Blocked</string>
+    <string name="hotspot_proxy_disconnect">Disconnect</string>
+    <string name="hotspot_proxy_allow">Allow</string>
+    <string name="hotspot_proxy_new_credentials">New credentials</string>
+    <string name="hotspot_proxy_new_credentials_confirm">Generate new credentials? Every connected device is cut off and must sign in again with the new ones.</string>
+    <string name="hotspot_proxy_no_devices">No device has joined yet. Set the proxy on a client device.</string>
+    <string name="hotspot_proxy_off_hint">Turn the tunnel on to start the hotspot proxy.</string>
 </resources>

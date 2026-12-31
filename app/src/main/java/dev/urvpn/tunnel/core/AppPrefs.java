@@ -56,6 +56,10 @@ public final class AppPrefs {
     public boolean deviceVpn() { return p.getBoolean("device_vpn", true); }
     public void deviceVpn(boolean v) { p.edit().putBoolean("device_vpn", v).apply(); }
 
+    /** The hotspot proxy: gadgets on the hotspot / usb tethering ride this device's tunnel. */
+    public boolean hotspotProxy() { return p.getBoolean("hotspot_proxy", false); }
+    public void hotspotProxy(boolean v) { p.edit().putBoolean("hotspot_proxy", v).apply(); }
+
     /** Allow fetch to reach literal private/loopback addresses (off by default). */
     public boolean allowPrivateTargets() { return p.getBoolean("allow_private", false); }
     public void allowPrivateTargets(boolean v) { p.edit().putBoolean("allow_private", v).apply(); }

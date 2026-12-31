@@ -4,15 +4,21 @@ import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
+import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.pm.PackageManager;
 import android.content.pm.ServiceInfo;
+import android.net.ConnectivityManager;
 import android.net.VpnService;
 import android.os.Build;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
+
+import java.util.HashSet;
+import java.util.Set;
 
 import androidx.core.app.NotificationCompat;
 import androidx.core.app.NotificationManagerCompat;
@@ -66,6 +72,11 @@ public final class TunnelService extends VpnService {
     private int lastSpeedSampleAt;
     private final StringBuilder lastLine = new StringBuilder();
 
+    /** The interfaces the platform's tether broadcast named; merged into the SDK report. */
+    private final Set<String> platformTethered = new HashSet<>();
+    private BroadcastReceiver tetherReceiver;
+    private boolean reportingTether;
+
     @Override
     public IBinder onBind(Intent intent) {
         // VpnService.onBind answers the system's bind for the VPN interface; anything else is
@@ -82,6 +93,67 @@ public final class TunnelService extends VpnService {
         controller.addListener(listener);
         controller.setVpnHost(vpnHost);
         watching = true;
+        startTetherReporting();
+    }
+
+    // ------------------------------------------------------------------ tether interfaces
+
+    /**
+     * Reports the tethering interfaces to the SDK's hotspot proxy, whenever the platform's tether
+     * broadcast fires and on a slow poll for the vendors that name the hotspot without one. The
+     * proxy only ever binds a downstream, never the phone's own uplink or the tunnel.
+     */
+    private void startTetherReporting() {
+        if (reportingTether) return;
+        reportingTether = true;
+        tetherReceiver = new BroadcastReceiver() {
+            @Override
+            public void onReceive(Context context, Intent intent) {
+                try {
+                    java.util.ArrayList<?> active = intent.getStringArrayListExtra(
+                            ConnectivityManager.EXTRA_ACTIVE_TETHER);
+                    platformTethered.clear();
+                    if (active != null) for (Object name : active) {
+                        if (name != null) platformTethered.add(String.valueOf(name));
+                    }
+                } catch (Throwable ignored) {}
+                reportTetherInterfaces();
+            }
+        };
+        try {
+            IntentFilter filter = new IntentFilter(ConnectivityManager.ACTION_TETHER_STATE_CHANGED);
+            androidx.core.content.ContextCompat.registerReceiver(this, tetherReceiver, filter,
+                    androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED);
+        } catch (Throwable ignored) {
+            // the poll below still reports on vendors without the broadcast
+        }
+        reportTetherInterfaces();
+        main.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                if (!reportingTether) return;
+                reportTetherInterfaces();
+                main.postDelayed(this, 10_000);
+            }
+        }, 10_000);
+    }
+
+    private void reportTetherInterfaces() {
+        try {
+            controller.pushHotspotInterfaces(TetherIfaces.current(platformTethered));
+        } catch (Throwable ignored) {
+            // the next poll reports again
+        }
+    }
+
+    private void stopTetherReporting() {
+        reportingTether = false;
+        if (tetherReceiver != null) {
+            try {
+                unregisterReceiver(tetherReceiver);
+            } catch (Throwable ignored) {}
+            tetherReceiver = null;
+        }
     }
 
     @Override
@@ -125,6 +197,7 @@ public final class TunnelService extends VpnService {
 
     @Override
     public void onDestroy() {
+        stopTetherReporting();
         if (watching && controller != null) {
             controller.removeListener(listener);
             controller.setVpnHost(null);

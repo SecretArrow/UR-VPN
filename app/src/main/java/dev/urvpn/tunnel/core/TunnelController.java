@@ -266,6 +266,54 @@ public final class TunnelController {
         worker.post(() -> publish(base().build()));
     }
 
+    // ------------------------------------------------------------------ hotspot proxy
+
+    /**
+     * Turns the hotspot proxy on or off: the gadgets on this phone's hotspot / usb tethering then
+     * ride this device's tunnel through an HTTP/SOCKS5 proxy with credentials. Applies to a
+     * running session at once; the next session reads it from the preferences.
+     */
+    public void setHotspotProxy(boolean on) {
+        prefs.hotspotProxy(on);
+        worker.post(() -> {
+            TunnelSession ses = session;
+            if (ses != null) ses.setHotspotProxyEnabled(on);
+            publish(base().build());
+        });
+    }
+
+    /** The service re-reports the tether interfaces as the hotspot or usb tethering changes. */
+    public void pushHotspotInterfaces(com.bringyour.hotspot.HotspotInterfaceList interfaces) {
+        worker.post(() -> {
+            TunnelSession ses = session;
+            if (ses != null) ses.updateHotspotInterfaces(interfaces);
+        });
+    }
+
+    /** Cuts a hotspot gadget off the proxy (it stays blocked until allowed again). */
+    public void hotspotProxyDisconnect(String deviceId) {
+        worker.post(() -> {
+            TunnelSession ses = session;
+            if (ses != null) ses.hotspotProxyDisconnect(deviceId);
+        });
+    }
+
+    /** Lifts a gadget's block. */
+    public void hotspotProxyAllow(String deviceId) {
+        worker.post(() -> {
+            TunnelSession ses = session;
+            if (ses != null) ses.hotspotProxyAllow(deviceId);
+        });
+    }
+
+    /** New proxy credentials; every gadget re-signs in with them. */
+    public void hotspotProxyRegenerate() {
+        worker.post(() -> {
+            TunnelSession ses = session;
+            if (ses != null) ses.hotspotProxyRegenerate();
+        });
+    }
+
     /**
      * Fetches a URL through the tunnel. Fail-closed: with no connected tunnel this throws,
      * it never falls back to the device's own connection.
@@ -488,7 +536,7 @@ public final class TunnelController {
             publish(b.build());
             File logDir = prefs.sdkLogEnabled() ? InstallationState.get(app).logDir() : null;
             TunnelSession ses = TunnelSession.open(jwt, installationId(), appVersion(), logDir,
-                    prefs.blockerEnabled(), prefs.singleExit(), new SessionCallbacks());
+                    prefs.blockerEnabled(), prefs.singleExit(), prefs.hotspotProxy(), new SessionCallbacks());
             session = ses;
             notifyVpnHost();
             // With "avoid used IP" on, ask the SDK for a platform-assigned unique exit. On a free
@@ -624,6 +672,11 @@ public final class TunnelController {
                 b.message = "Mode berbagi koneksi terdeteksi aktif: koneksi dimatikan";
                 publish(b.build());
             });
+        }
+
+        @Override
+        public void hotspotProxyChanged() {
+            worker.post(TunnelController.this::tick);
         }
     }
 
@@ -855,6 +908,12 @@ public final class TunnelController {
         if (System.currentTimeMillis() - lastCapRead > 5 * 60_000L) readCapNow();
         b.dataCapText = s.dataCapText;
         b.historySize = history.size();
+        if (prefs.hotspotProxy() && ses != null) {
+            JSONObject proxy = ses.hotspotProxySnapshot();
+            b.hotspotProxyJson = proxy == null ? "" : proxy.toString();
+        } else {
+            b.hotspotProxyJson = "";
+        }
         publish(b.build());
         scheduleTick();
     }
@@ -1121,6 +1180,7 @@ public final class TunnelController {
         b.deviceVpnActive = deviceVpnActive;
         b.deviceVpnError = deviceVpnError;
         b.deviceVpnEnabled = prefs.deviceVpn();
+        b.hotspotProxyJson = state.get().hotspotProxyJson;
         return b;
     }
 

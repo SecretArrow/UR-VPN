@@ -312,6 +312,90 @@
                     android:layout_marginTop="@dimen/space_s"
                     android:text="@string/action_save"
                     android:textAllCaps="false" />
+
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/opt_hotspot_proxy"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_s"
+                    android:text="@string/opt_hotspot_proxy" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/opt_hotspot_proxy_help"
+                    android:textAppearance="@style/Widget.UrVpn.Label" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+        <!-- Hotspot proxy: shared tunnel for the gadgets on this phone's hotspot / usb tethering -->
+        <com.google.android.material.card.MaterialCardView
+            android:id="@+id/hotspot_proxy_card"
+            style="@style/Widget.UrVpn.Card"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:visibility="gone">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="@dimen/space_l">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/card_hotspot_title"
+                    android:textAppearance="@style/TextAppearance.Material3.TitleMedium" />
+
+                <TextView
+                    android:id="@+id/hotspot_proxy_status"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_s"
+                    android:textAppearance="@style/Widget.UrVpn.Value" />
+
+                <TextView
+                    android:id="@+id/hotspot_proxy_details"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_s"
+                    android:fontFamily="monospace"
+                    android:textIsSelectable="true"
+                    android:textAppearance="@style/Widget.UrVpn.Label" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/hotspot_proxy_help_button"
+                    style="@style/Widget.Material3.Button.TextButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="start|center_vertical"
+                    android:text="@string/hotspot_proxy_help"
+                    android:textAllCaps="false" />
+
+                <TextView
+                    android:id="@+id/hotspot_proxy_devices_title"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_s"
+                    android:text="@string/hotspot_proxy_devices"
+                    android:textAppearance="@style/Widget.UrVpn.Label"
+                    android:visibility="gone" />
+
+                <LinearLayout
+                    android:id="@+id/hotspot_proxy_devices"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/hotspot_proxy_new_credentials"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_s"
+                    android:text="@string/hotspot_proxy_new_credentials"
+                    android:textAllCaps="false" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 

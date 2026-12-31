@@ -67,6 +67,7 @@ public final class TunnelState {
     public final boolean deviceVpnActive;  // the platform TUN interface is up (all apps tunneled)
     public final boolean deviceVpnEnabled; // the device-wide VPN is switched on in Settings
     public final String deviceVpnError;    // "" or why the TUN could not be established
+    public final String hotspotProxyJson;  // "" or the hotspot proxy's status and devices
     public final long connectingSince;     // unix millis while CONNECTING, 0 otherwise
     public final long updatedAt;
 
@@ -122,6 +123,7 @@ public final class TunnelState {
         this.deviceVpnActive = b.deviceVpnActive;
         this.deviceVpnEnabled = b.deviceVpnEnabled;
         this.deviceVpnError = b.deviceVpnError;
+        this.hotspotProxyJson = b.hotspotProxyJson;
         this.connectingSince = b.connectingSince;
         this.updatedAt = System.currentTimeMillis();
     }
@@ -205,6 +207,9 @@ public final class TunnelState {
             if (!providerDetailsJson.isEmpty()) {
                 try { o.put("providers_detail", new org.json.JSONArray(providerDetailsJson)); } catch (Exception ignored) {}
             }
+            if (!hotspotProxyJson.isEmpty()) {
+                try { o.put("hotspot_proxy", new JSONObject(hotspotProxyJson)); } catch (Exception ignored) {}
+            }
             return o;
         } catch (Exception e) {
             return new JSONObject();
@@ -263,6 +268,7 @@ public final class TunnelState {
         boolean deviceVpnActive;
         boolean deviceVpnEnabled = true;
         String deviceVpnError = "";
+        String hotspotProxyJson = "";
         long connectingSince;
 
         TunnelState build() {

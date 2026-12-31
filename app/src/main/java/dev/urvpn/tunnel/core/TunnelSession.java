@@ -27,6 +27,14 @@ import com.bringyour.sdk.Sub;
 import com.bringyour.sdk.WindowStatus;
 import com.bringyour.sdk.WindowStatusChangeListener;
 import com.bringyour.sdk.WindowSizeSettings;
+import com.bringyour.hotspot.Hotspot;
+import com.bringyour.hotspot.HotspotInterfaceList;
+import com.bringyour.hotspot.HotspotProxy;
+import com.bringyour.sdk.HotspotProxyDevices;
+import com.bringyour.sdk.HotspotProxyStatus;
+import com.bringyour.sdk.HotspotProxyDeviceList;
+import com.bringyour.sdk.HotspotProxyBlockedDeviceList;
+import com.bringyour.sdk.HotspotProxyEndpointList;
 
 import dev.urvpn.tunnel.util.Json;
 
@@ -62,6 +70,9 @@ final class TunnelSession {
 
         /** Fired if the device ever reports a provide mode other than "none". */
         void shareModeViolated();
+
+        /** Fired when the hotspot proxy's status or its devices change. */
+        void hotspotProxyChanged();
     }
 
     static final String PROVIDE_MODE_NONE = "none";
@@ -69,6 +80,7 @@ final class TunnelSession {
     private final NetworkSpaceManager manager;
     private final DeviceLocal device;
     private final List<Sub> subs = new ArrayList<>();
+    private HotspotProxy hotspotProxy;
     private volatile boolean closed;
 
     private TunnelSession(NetworkSpaceManager manager, DeviceLocal device) {
@@ -82,7 +94,8 @@ final class TunnelSession {
      * cases everything opened so far is closed again.
      */
     static TunnelSession open(String clientJwt, String instanceId, String appVersion, File logDir,
-                              boolean blockerEnabled, boolean singleExit, Callbacks cb) throws SdkException, SecurityException {
+                              boolean blockerEnabled, boolean singleExit, boolean hotspotProxyEnabled,
+                              Callbacks cb) throws SdkException, SecurityException {
         NetworkSpaceManager manager = null;
         DeviceLocal device = null;
         try {
@@ -109,6 +122,7 @@ final class TunnelSession {
             TunnelSession s = new TunnelSession(manager, device);
             s.applySafety(blockerEnabled, singleExit);
             s.addListeners(cb);
+            s.openHotspotProxy(hotspotProxyEnabled, cb);
             return s;
         } catch (SecurityException e) {
             closeQuietly(device, manager);
@@ -134,7 +148,6 @@ final class TunnelSession {
         call(() -> device.setProvideExtender(false));
         call(() -> device.setProvideExtenderPortMapping(false));
         call(() -> device.setRouteLocal(false));
-        call(() -> device.setHotspotProxyEnabled(false));
 
         PerformanceProfile loaded = Sdk.defaultPerformanceProfile();
         final PerformanceProfile profile = loaded == null ? new PerformanceProfile() : loaded;
@@ -636,10 +649,152 @@ final class TunnelSession {
         return o;
     }
 
+    // ------------------------------------------------------------------ hotspot proxy
+
+    /**
+     * Attaches the SDK's hotspot proxy to this device and turns it on when asked. The proxy shares
+     * this device's tunnel with the gadgets on the phone's hotspot or usb tethering: they set an
+     * HTTP or SOCKS5 proxy with the proxy's credentials and their traffic leaves through this
+     * client's exit providers. It consumes the network (every gadget rides this one client); it
+     * never provides ours.
+     */
+    private void openHotspotProxy(boolean enabled, Callbacks cb) {
+        try {
+            hotspotProxy = Hotspot.newHotspotProxyWithDefaults(device);
+            if (hotspotProxy != null) {
+                subs.add(hotspotProxy.addStatusChangeListener(() -> {
+                    if (!closed) cb.hotspotProxyChanged();
+                }));
+                subs.add(hotspotProxy.addDevicesChangeListener(() -> {
+                    if (!closed) cb.hotspotProxyChanged();
+                }));
+            }
+            call(() -> device.setHotspotProxyEnabled(enabled));
+        } catch (Throwable t) {
+            hotspotProxy = null;
+            // the proxy is an extra leg: without it everything else still runs
+        }
+    }
+
+    /** Turns the hotspot proxy on or off while the session runs. */
+    void setHotspotProxyEnabled(boolean on) {
+        call(() -> device.setHotspotProxyEnabled(on));
+    }
+
+    /** Reports the current tether interfaces (the service re-reports them as they change). */
+    void updateHotspotInterfaces(HotspotInterfaceList interfaces) {
+        HotspotProxy p = hotspotProxy;
+        if (p == null) return;
+        call(() -> p.setInterfaces(interfaces));
+    }
+
+    /** The proxy's status and devices in one object for the dashboard; null when unavailable. */
+    JSONObject hotspotProxySnapshot() {
+        try {
+            HotspotProxyStatus s = device.getHotspotProxyStatus();
+            if (s == null || !s.getAvailable()) return null;
+            JSONObject out = new JSONObject();
+            out.put("enabled", s.getEnabled());
+            out.put("listening", s.getListening());
+            out.put("error", s.getErrorId() == null ? "" : s.getErrorId());
+            out.put("username", s.getUsername());
+            out.put("password", s.getPassword());
+            JSONArray eps = new JSONArray();
+            HotspotProxyEndpointList list = s.getEndpoints();
+            int n = list == null ? 0 : (int) list.len();
+            for (int i = 0; i < n; i++) {
+                com.bringyour.sdk.HotspotProxyEndpoint e = list.get(i);
+                if (e == null) continue;
+                eps.put(new JSONObject()
+                        .put("interface", e.getInterfaceName())
+                        .put("host", e.getHost())
+                        .put("http_port", e.getHttpPort())
+                        .put("socks_port", e.getSocksPort())
+                        .put("http_url", e.getHttpProxyUrl())
+                        .put("socks_url", e.getSocksProxyUrl()));
+            }
+            out.put("endpoints", eps);
+            HotspotProxyDevices d = device.getHotspotProxyDevices();
+            if (d != null) {
+                JSONObject devices = new JSONObject();
+                devices.put("bytes_up", d.getTotalBytesUp());
+                devices.put("bytes_down", d.getTotalBytesDown());
+                devices.put("max_devices", d.getMaxDeviceCount());
+                devices.put("notify_on_join", d.getNotifyOnJoin());
+                devices.put("connected", deviceList(d.getConnected(), false));
+                devices.put("blocked", deviceList(d.getBlocked(), true));
+                out.put("devices", devices);
+            }
+            return out;
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    private static JSONArray deviceList(Object list, boolean blocked) {
+        JSONArray out = new JSONArray();
+        try {
+            if (blocked) {
+                HotspotProxyBlockedDeviceList l = (HotspotProxyBlockedDeviceList) list;
+                int n = l == null ? 0 : (int) l.len();
+                for (int i = 0; i < n; i++) {
+                    com.bringyour.sdk.HotspotProxyBlockedDevice d = l.get(i);
+                    if (d == null) continue;
+                    out.put(new JSONObject()
+                            .put("id", d.getDeviceId())
+                            .put("address", d.getAddress())
+                            .put("label", d.getLabel())
+                            .put("name", d.getDisplayName())
+                            .put("blocked", true));
+                }
+            } else {
+                HotspotProxyDeviceList l = (HotspotProxyDeviceList) list;
+                int n = l == null ? 0 : (int) l.len();
+                for (int i = 0; i < n; i++) {
+                    com.bringyour.sdk.HotspotProxyDevice d = l.get(i);
+                    if (d == null) continue;
+                    out.put(new JSONObject()
+                            .put("id", d.getDeviceId())
+                            .put("address", d.getAddress())
+                            .put("label", d.getLabel())
+                            .put("name", d.getDisplayName())
+                            .put("bytes_up", d.getBytesUp())
+                            .put("bytes_down", d.getBytesDown())
+                            .put("rate_up", d.getRateUp())
+                            .put("rate_down", d.getRateDown())
+                            .put("connections", d.getConnectionCount()));
+                }
+            }
+        } catch (Throwable ignored) {}
+        return out;
+    }
+
+    /** Cuts a hotspot gadget off (it stays blocked until allowed again). */
+    void hotspotProxyDisconnect(String deviceId) {
+        call(() -> device.disconnectHotspotProxyDevice(deviceId));
+    }
+
+    /** Lifts a gadget's block. */
+    void hotspotProxyAllow(String deviceId) {
+        call(() -> device.allowHotspotProxyDevice(deviceId));
+    }
+
+    /** New proxy credentials: every gadget re-signs in with them. */
+    void hotspotProxyRegenerate() {
+        call(() -> device.regenerateHotspotProxyCredentials());
+    }
+
     /** Closes the subscriptions, then the device, then the manager. Idempotent. */
     void close() {
         if (closed) return;
         closed = true;
+        HotspotProxy proxy = hotspotProxy;
+        hotspotProxy = null;
+        if (proxy != null) {
+            try {
+                proxy.close();
+            } catch (Throwable ignored) {}
+        }
         for (Sub sub : subs) {
             try {
                 if (sub != null) sub.close();
