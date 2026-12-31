@@ -21,7 +21,7 @@ public class VpnTunConfigTest {
         VpnTunConfig c = VpnTunConfig.defaults();
         assertTrue(c.isValid());
         assertEquals(VpnTunConfig.DEFAULT_ADDRESS_V4, c.addressV4);
-        assertEquals(24, c.prefixV4);
+        assertEquals(32, c.prefixV4); // android assigns the tunnel address alone, /32 (connect/tun.go)
         assertEquals(VpnTunConfig.DEFAULT_ADDRESS_V6, c.addressV6);
         assertEquals(64, c.prefixV6);
         assertTrue(c.dnsV4.contains(VpnTunConfig.DEFAULT_DNS_V4));
