@@ -79,6 +79,8 @@
     <string name="card_options_title">Tunnel options</string>
     <string name="opt_avoid_used_ip">Avoid exit IPs used before</string>
     <string name="opt_avoid_used_ip_help">After connecting, the app reads the exit IP. If it is in the history, it moves to another provider (up to the attempts below). On URnetwork Pro the native Unique IP feature is switched on as well.</string>
+    <string name="opt_auto_switch">Auto-switch when the exit dies</string>
+    <string name="opt_auto_switch_help">If the chosen IP dies or cannot reconnect while the phone\'s own network is fine, the app connects to another IP in the same country by itself.</string>
     <string name="opt_single_exit">Single exit (more stable IP)</string>
     <string name="opt_blocker">Block ads, trackers and malware</string>
     <string name="opt_sdk_log">SDK log (diagnostics)</string>
@@ -252,6 +254,8 @@
     <string name="notif_event_error_title">Tunnel problem</string>
     <string name="notif_event_hotspot_join_title">Device joined the hotspot</string>
     <string name="notif_event_hotspot_join_text">%1$d devices now ride the tunnel.</string>
+    <string name="notif_event_exit_switched_title">Exit IP switched automatically</string>
+    <string name="auto_switch_started">The chosen exit is not responding, looking for another IP in the same country…</string>
     <string name="notif_settings_help">Realtime tunnel events. The status notice keeps running while the tunnel is up.</string>
     <string name="notif_switch_connected">When connected</string>
     <string name="notif_switch_disconnected">When disconnected</string>

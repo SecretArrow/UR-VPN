@@ -108,6 +108,8 @@
     <string name="card_options_title">Opsi tunnel</string>
     <string name="opt_avoid_used_ip">Hindari IP yang sudah dipakai</string>
     <string name="opt_avoid_used_ip_help">Setelah terhubung, app membaca IP exit. Jika IP ada di riwayat, app berpindah ke provider lain (hingga jumlah percobaan di bawah). Di URnetwork Pro, fitur Unique IP asli ikut diaktifkan.</string>
+    <string name="opt_auto_switch">Ganti IP otomatis saat mati</string>
+    <string name="opt_auto_switch_help">Jika IP yang terpilih mati atau tak bisa tersambung lagi padahal jaringan ponsel baik, app otomatis terhubung ke IP lain di negara yang sama.</string>
     <string name="opt_single_exit">Satu exit saja (IP lebih konsisten)</string>
     <string name="opt_blocker">Blokir iklan, tracker, dan malware</string>
     <string name="opt_sdk_log">Log SDK (diagnostik)</string>
@@ -261,6 +263,8 @@
     <string name="notif_event_error_title">Tunnel bermasalah</string>
     <string name="notif_event_hotspot_join_title">Perangkat bergabung ke hotspot</string>
     <string name="notif_event_hotspot_join_text">Sekarang ada %1$d perangkat yang ikut tunnel.</string>
+    <string name="notif_event_exit_switched_title">IP exit berganti otomatis</string>
+    <string name="auto_switch_started">IP exit terpilih tidak merespons, mencari IP lain di negara yang sama…</string>
     <string name="notif_settings_help">Kejadian realtime dari tunnel. Notifikasi status tetap berjalan selama tunnel aktif.</string>
     <string name="notif_switch_connected">Saat tersambung</string>
     <string name="notif_switch_disconnected">Saat terputus</string>

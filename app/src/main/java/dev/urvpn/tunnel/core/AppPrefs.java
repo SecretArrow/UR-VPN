@@ -37,6 +37,8 @@ public final class AppPrefs {
 
     // ---- options ----
     public boolean avoidUsedIp() { return p.getBoolean("avoid_used_ip", true); }
+    public boolean autoSwitchDeadExit() { return p.getBoolean("auto_switch_dead_exit", true); }
+    public void autoSwitchDeadExit(boolean v) { p.edit().putBoolean("auto_switch_dead_exit", v).apply(); }
     public void avoidUsedIp(boolean v) { p.edit().putBoolean("avoid_used_ip", v).apply(); }
 
     public int historyDays() { return p.getInt("history_days", 30); }

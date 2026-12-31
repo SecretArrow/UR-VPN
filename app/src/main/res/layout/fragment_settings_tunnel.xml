@@ -56,6 +56,19 @@
                     android:textAppearance="@style/Widget.UrVpn.Label" />
 
                 <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/opt_auto_switch"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_s"
+                    android:text="@string/opt_auto_switch" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/opt_auto_switch_help"
+                    android:textAppearance="@style/Widget.UrVpn.Label" />
+
+                <com.google.android.material.materialswitch.MaterialSwitch
                     android:id="@+id/opt_single_exit"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"

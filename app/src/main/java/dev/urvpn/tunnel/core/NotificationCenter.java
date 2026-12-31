@@ -27,6 +27,7 @@ public final class NotificationCenter {
     private static final int EVENT_DISCONNECTED = 101;
     private static final int EVENT_ERROR = 102;
     private static final int EVENT_HOTSPOT_JOIN = 103;
+    private static final int EVENT_EXIT_SWITCHED = 104;
 
     private NotificationCenter() {}
 
@@ -71,6 +72,14 @@ public final class NotificationCenter {
         event(context, EVENT_ERROR, context.getString(R.string.notif_event_error_title),
                 message == null ? "" : message,
                 new AppPrefs(context).notifErrors());
+    }
+
+    /** The tunnel moved to another exit on its own: a dead IP was replaced in the same country. */
+    public static void exitSwitched(Context context, String exitIp, String providerLabel) {
+        event(context, EVENT_EXIT_SWITCHED, context.getString(R.string.notif_event_exit_switched_title),
+                (exitIp == null || exitIp.isEmpty() ? "" : exitIp)
+                        + (providerLabel == null || providerLabel.isEmpty() ? "" : "  ·  " + providerLabel),
+                new AppPrefs(context).notifConnected());
     }
 
     /** A gadget joined the hotspot proxy (the user asked to hear about joins). */

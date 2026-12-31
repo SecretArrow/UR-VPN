@@ -24,7 +24,9 @@ public final class WeeklyStatsActivity extends UsageStatsActivity {
             String last = sunday.toString();
             long rx = 0, tx = 0;
             int sessions = 0;
-            for (Map.Entry<String, UsageLog.Day> e : days.subMap(first, true, last, true).entrySet()) {
+            for (Map.Entry<String, UsageLog.Day> e : days.entrySet()) {
+                String k = e.getKey(); // day keys sort like dates: a plain range check is the slice
+                if (k.compareTo(first) < 0 || k.compareTo(last) > 0) continue;
                 rx += e.getValue().rx;
                 tx += e.getValue().tx;
                 sessions += e.getValue().sessions;

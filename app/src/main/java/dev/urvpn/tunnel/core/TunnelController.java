@@ -5,6 +5,7 @@ import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.Looper;
 
+import dev.urvpn.tunnel.R;
 import dev.urvpn.tunnel.util.BytesFormat;
 import dev.urvpn.tunnel.util.Json;
 import org.json.JSONObject;
@@ -79,6 +80,9 @@ public final class TunnelController {
     private boolean lastConnectedForEvents;
     private boolean lastHadProviders;
     private int lastHotspotDeviceCount = -1;
+    private long lostProvidersSince;
+    private long lastAutoSwitchAt;
+    private volatile boolean walkRunning;
     private String lastPublished = "";
     private long lastCapRead;
     private long lastExitIpAttempt;
@@ -194,6 +198,8 @@ public final class TunnelController {
             b.message = "";
             b.exitIp = "";
             b.exitIpCheckedAt = 0;
+            lostProvidersSince = 0;
+            lastAutoSwitchAt = 0;
             publish(b.build());
             applyDestination(b.destinationJson, providerId, generation.get());
         });
@@ -598,6 +604,8 @@ public final class TunnelController {
         lastUsageTx = -1;
         lastHadProviders = false;
         lastHotspotDeviceCount = -1;
+        lostProvidersSince = 0;
+        lastAutoSwitchAt = 0;
         if (lastConnectedForEvents) {
             lastConnectedForEvents = false;
             NotificationCenter.disconnected(app, "");
@@ -891,6 +899,7 @@ public final class TunnelController {
             }
             lastUsageRx = b.rxBytes;
             lastUsageTx = b.txBytes;
+            lostProvidersSince = 0;
             if (!lastHadProviders) {
                 lastHadProviders = true;
                 usage.addSession();
@@ -944,6 +953,25 @@ public final class TunnelController {
         if (System.currentTimeMillis() - lastCapRead > 5 * 60_000L) readCapNow();
         b.dataCapText = s.dataCapText;
         b.historySize = history.size();
+        // dead-exit watch: the chosen exit stopped answering while the phone's own network is fine
+        if (ses != null && b.status == TunnelState.Status.CONNECTING
+                && !prefs.destinationJson().isEmpty() && ses.providersAdded() == 0) {
+            if (lostProvidersSince == 0) lostProvidersSince = System.currentTimeMillis();
+            long sinceSwitch = lastAutoSwitchAt == 0 ? Long.MAX_VALUE : System.currentTimeMillis() - lastAutoSwitchAt;
+            if (DeadExitPolicy.shouldSwitch(prefs.autoSwitchDeadExit(),
+                    System.currentTimeMillis() - lostProvidersSince, sinceSwitch,
+                    false, walkRunning, phoneNetworkFine())) {
+                lastAutoSwitchAt = System.currentTimeMillis();
+                Set<String> tried = new HashSet<>();
+                String pin = prefs.pinnedProviderId();
+                if (!pin.isEmpty()) tried.add(pin); // never dial the dead exit again
+                b.message = app.getString(R.string.auto_switch_started);
+                publish(b.build());
+                startWalk(generation.get(), tried, false);
+            }
+        } else if (b.status != TunnelState.Status.CONNECTING) {
+            lostProvidersSince = 0;
+        }
         if (prefs.hotspotProxy() && ses != null) {
             JSONObject proxy = ses.hotspotProxySnapshot();
             b.hotspotProxyJson = proxy == null ? "" : proxy.toString();
@@ -1083,7 +1111,9 @@ public final class TunnelController {
      */
     private void freshIpWalk(int gen, Set<String> tried, boolean userAsked) {
         TunnelSession ses = session;
-        if (ses == null || gen != generation.get()) return;
+        if (ses == null || gen != generation.get() || walkRunning) return;
+        walkRunning = true;
+        try {
         synchronized (walkLock) {
             if (session != ses || gen != generation.get()) return;
             String destinationJson = prefs.destinationJson();
@@ -1144,6 +1174,7 @@ public final class TunnelController {
                     done.providerLabel = ses.providerLabel();
                     done.message = userAsked ? "IP exit baru" : "";
                     publish(done.build());
+                    if (!userAsked) NotificationCenter.exitSwitched(app, ip, p.label());
                     return;
                 }
                 lastIp = ip;
@@ -1164,6 +1195,34 @@ public final class TunnelController {
                 end.message = "Menghubungkan…";
             }
             publish(end.build());
+        }
+        } finally {
+            walkRunning = false;
+        }
+    }
+
+    /**
+     * Whether the phone's own network can reach the internet — anything but the VPN transport.
+     * The dead-exit switch only fires when the link is fine, so a broken Wi-Fi or a dead SIM
+     * never counts as a dead exit. Unreadable state counts as fine: this is a guard, not a veto.
+     */
+    private boolean phoneNetworkFine() {
+        try {
+            android.net.ConnectivityManager cm =
+                    (android.net.ConnectivityManager) app.getSystemService(Context.CONNECTIVITY_SERVICE);
+            if (cm == null) return true;
+            for (android.net.Network n : cm.getAllNetworks()) {
+                android.net.NetworkCapabilities caps = cm.getNetworkCapabilities(n);
+                if (caps == null) continue;
+                if (caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_VPN)) continue;
+                if (caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                        && !caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_SUSPENDED)) {
+                    return true;
+                }
+            }
+            return false;
+        } catch (Throwable t) {
+            return true;
         }
     }
 

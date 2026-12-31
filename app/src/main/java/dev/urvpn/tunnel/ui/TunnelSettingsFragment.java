@@ -27,6 +27,7 @@ public final class TunnelSettingsFragment extends Fragment {
         controller = TunnelController.get(requireContext());
         MaterialSwitch deviceVpn = v.findViewById(R.id.opt_device_vpn);
         MaterialSwitch avoid = v.findViewById(R.id.opt_avoid_used_ip);
+        MaterialSwitch autoSwitch = v.findViewById(R.id.opt_auto_switch);
         MaterialSwitch single = v.findViewById(R.id.opt_single_exit);
         MaterialSwitch blocker = v.findViewById(R.id.opt_blocker);
         MaterialSwitch sdkLog = v.findViewById(R.id.opt_sdk_log);
@@ -34,6 +35,7 @@ public final class TunnelSettingsFragment extends Fragment {
         EditText maxAttempts = v.findViewById(R.id.opt_max_attempts_input);
         deviceVpn.setChecked(controller.prefs().deviceVpn());
         avoid.setChecked(controller.prefs().avoidUsedIp());
+        autoSwitch.setChecked(controller.prefs().autoSwitchDeadExit());
         single.setChecked(controller.prefs().singleExit());
         blocker.setChecked(controller.prefs().blockerEnabled());
         sdkLog.setChecked(controller.prefs().sdkLogEnabled());
@@ -42,6 +44,7 @@ public final class TunnelSettingsFragment extends Fragment {
         v.findViewById(R.id.save_options_button).setOnClickListener(view -> {
             controller.prefs().deviceVpn(deviceVpn.isChecked());
             controller.prefs().avoidUsedIp(avoid.isChecked());
+            controller.prefs().autoSwitchDeadExit(autoSwitch.isChecked());
             controller.prefs().singleExit(single.isChecked());
             controller.prefs().blockerEnabled(blocker.isChecked());
             controller.prefs().sdkLogEnabled(sdkLog.isChecked());
