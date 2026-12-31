@@ -1215,9 +1215,8 @@ public final class TunnelController {
                 android.net.NetworkCapabilities caps = cm.getNetworkCapabilities(n);
                 if (caps == null) continue;
                 if (caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_VPN)) continue;
-                if (caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET)
-                        && !caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_SUSPENDED)) {
-                    return true;
+                if (caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET)) {
+                    return true; // a live non-VPN network with internet: the link is not the problem
                 }
             }
             return false;
