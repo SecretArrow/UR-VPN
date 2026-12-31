@@ -52,6 +52,18 @@ public final class TunnelSettingsFragment extends Fragment {
             controller.prefs().maxAttempts(clamp(maxAttempts.getText().toString(), 1, 20, 6));
             controller.setBlocker(blocker.isChecked());
             controller.optionsChanged();
+            // apply the device-wide VPN leg at once while the tunnel runs, in both directions
+            dev.urvpn.tunnel.core.TunnelState st = controller.state();
+            if (st.isConnected() || st.isBusy()) {
+                try {
+                    requireContext().startService(new android.content.Intent(
+                            requireContext(), dev.urvpn.tunnel.core.TunnelService.class)
+                            .setAction(dev.urvpn.tunnel.core.TunnelService.ACTION_APPLY_VPN)
+                            .setPackage(requireContext().getPackageName()));
+                } catch (Throwable ignored) {
+                    // the next connect applies it too
+                }
+            }
             ((TextView) v.findViewById(R.id.credential_result)).setText(R.string.options_saved);
         });
         return v;

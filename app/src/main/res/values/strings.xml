@@ -49,9 +49,8 @@
     <string name="locations_error">Gagal memuat lokasi: %1$s</string>
     <string name="locations_need_login">Masuk terlebih dahulu (Pengaturan) untuk melihat lokasi.</string>
     <string name="provider_count">%1$d provider</string>
-    <string name="provider_pick_title">Pilih provider (node exit)</string>
     <string name="provider_pick_message">IP exit tidak diketahui sebelum terhubung. Pilih node, lalu IP ditampilkan dan dicatat di riwayat.</string>
-    <string name="provider_auto">Otomatis (provider terbaik)</string>
+    <string name="provider_auto">Otomatis</string>
     <string name="provider_speed">± %1$s</string>
     <string name="location_type_country">Negara</string>
     <string name="location_type_region">Wilayah</string>
@@ -212,6 +211,7 @@
     <string name="hotspot_proxy_error_listen">Gagal mendengarkan port proxy (dipakai aplikasi lain). Coba matikan-nyalakan.</string>
     <string name="hotspot_proxy_error_closed">Proxy berhenti bersama koneksi; nyalakan kembali setelah tersambung.</string>
     <string name="hotspot_proxy_error_running">Proxy tidak berjalan — pastikan tunnel tersambung.</string>
+    <string name="hotspot_proxy_error_no_hotspot">Belum ada antarmuka tethering — nyalakan hotspot atau USB tethering dulu.</string>
     <string name="hotspot_proxy_credentials">Kredensial proxy</string>
     <string name="hotspot_proxy_help">Petunjuk untuk perangkat</string>
     <string name="hotspot_proxy_instructions">Cara memakai tunnel dari perangkat lain:\n\n1) Sambungkan perangkat itu ke hotspot Wi-Fi HP ini (atau USB tethering).\n2) Di perangkat itu, atur proxy manual dengan alamat &amp; port di atas (protokol HTTP maupun SOCKS5), dan masukkan nama pengguna + kata sandi di atas.\n\nContoh:\n• Windows/macOS/Linux: pengaturan proxy sistem, masukkan host:port; saat diminta, isi nama pengguna &amp; kata sandi.\n• Browser Firefox di HP: pengaturan jaringan → proxy manual (mendukung kredensial).\n• Telegram: Pengaturan → Data &amp; Penyimpanan → Proxy → SOCKS5, isi host, port, nama pengguna, kata sandi.\n• App proxy/SOCKS (mis. SocksDroid di Android) bisa meneruskan seluruh app lewat SOCKS5 dengan kredensial.\n\nSemua perangkat memakai satu client HP ini dan keluar lewat node exit yang sama (lokasi yang Anda pilih). Tidak ada pencatatan situs yang dikunjungi — hanya besar transfer per perangkat.</string>
@@ -223,6 +223,9 @@
     <string name="hotspot_proxy_new_credentials_confirm">Buat kredensial baru? Semua perangkat yang tersambung diputus dan harus masuk lagi dengan kredensial baru.</string>
     <string name="hotspot_proxy_no_devices">Belum ada perangkat yang bergabung. Atur proxynya di perangkat klien.</string>
     <string name="hotspot_proxy_off_hint">Nyalakan tunnel untuk memulai proxy hotspot.</string>
+    <string name="hotspot_proxy_copy">Salin</string>
+    <string name="hotspot_proxy_copied">Disalin</string>
+    <string name="hotspot_proxy_mode_hint">Perangkat tethering otomatis ikut tunnel tanpa konfigurasi apa pun di HP yang mendukung. Jika tidak, atur proxy di perangkat klien memakai baris endpoint di bawah. Setiap antarmuka punya host sendiri — klien USB harus memakai endpoint USB (bukan yang Wi-Fi) — beserta nama pengguna &amp; kata sandi di atas.</string>
     <!-- Locations: sort, filter, loading -->
     <string name="sort_label">Urutkan</string>
     <string name="sort_providers">Provider terbanyak</string>

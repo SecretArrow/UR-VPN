@@ -17,6 +17,7 @@ public class TetherIfacesTest {
         assertTrue(TetherIfaces.isTetherCandidate("swlan0"));
         // usb tethering
         assertTrue(TetherIfaces.isTetherCandidate("usb0"));
+        assertTrue(TetherIfaces.isTetherCandidate("usb2"));
         assertTrue(TetherIfaces.isTetherCandidate("rndis0"));
         assertTrue(TetherIfaces.isTetherCandidate("ncm0"));
         // the bluetooth pan
@@ -47,5 +48,27 @@ public class TetherIfacesTest {
         assertNull(TetherIfaces.ipv4Prefix("192.168.43.1", (short) 0));
         assertNull(TetherIfaces.ipv4Prefix("192.168.43.1", (short) 32));
         assertNull(TetherIfaces.ipv4Prefix(null, (short) 24));
+    }
+
+    @Test public void networkCidrClearsTheHostBits() {
+        // the route the transparent tether mode carries into the TUN: the network, never the host
+        assertEquals("192.168.43.0/24", TetherIfaces.networkCidr("192.168.43.1/24"));
+        assertEquals("10.0.0.0/8", TetherIfaces.networkCidr("10.1.2.3/8"));
+        assertEquals("172.16.0.0/12", TetherIfaces.networkCidr("172.16.5.9/12"));
+    }
+
+    @Test public void networkCidrRefusesGarbageAndTooTightPrefixes() {
+        assertNull(TetherIfaces.networkCidr(null));
+        assertNull(TetherIfaces.networkCidr(""));               // nothing at all
+        assertNull(TetherIfaces.networkCidr("garbage"));        // not an address
+        assertNull(TetherIfaces.networkCidr("192.168.43.1"));   // no prefix
+        assertNull(TetherIfaces.networkCidr("192.168.43.1/24/24")); // two prefixes
+        assertNull(TetherIfaces.networkCidr("192.168.43/24"));    // an octet missing
+        assertNull(TetherIfaces.networkCidr("192.168.43.abc/24")); // not an octet
+        assertNull(TetherIfaces.networkCidr("192.168.43.0/x"));     // not a prefix number
+        // /31 and /32 leave no room for a client, and sub-8 prefixes are not tether ranges
+        assertNull(TetherIfaces.networkCidr("192.168.43.0/31"));
+        assertNull(TetherIfaces.networkCidr("192.168.43.0/32"));
+        assertNull(TetherIfaces.networkCidr("192.168.0.0/7"));
     }
 }

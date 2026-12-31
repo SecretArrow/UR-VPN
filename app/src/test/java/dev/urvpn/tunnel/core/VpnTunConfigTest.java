@@ -95,6 +95,23 @@ public class VpnTunConfigTest {
         assertEquals(a, b);
     }
 
+    @Test public void extraRoutesDriveReEstablishment() {
+        // the tether subnets the transparent tether mode routes into the TUN
+        VpnTunConfig wlan = VpnTunConfig.fromSession(null, java.util.Arrays.asList("192.168.43.0/24"));
+        VpnTunConfig wlanAgain = VpnTunConfig.fromSession(null, java.util.Arrays.asList("192.168.43.0/24"));
+        VpnTunConfig usb = VpnTunConfig.fromSession(null, java.util.Arrays.asList("192.168.42.0/24"));
+        // identical extras mean the same TUN; different extras mean a re-establish
+        assertEquals(wlan, wlanAgain);
+        assertEquals(wlan.hashCode(), wlanAgain.hashCode());
+        assertFalse(wlan.equals(usb));
+        assertFalse(wlan.equals(VpnTunConfig.fromSession(null, java.util.Arrays.asList("192.168.43.0/24", "192.168.42.0/24"))));
+        // a null never leaks out: the config always carries a (possibly empty) route list
+        VpnTunConfig none = VpnTunConfig.fromSession(null, null);
+        assertNotNull(none.extraRoutes);
+        assertTrue(none.extraRoutes.isEmpty());
+        assertEquals(VpnTunConfig.fromSession(null), none);
+    }
+
     @Test public void destinationBestDetection() {
         assertTrue(TunnelController.destinationIsBest(""));
         assertTrue(TunnelController.destinationIsBest(null));

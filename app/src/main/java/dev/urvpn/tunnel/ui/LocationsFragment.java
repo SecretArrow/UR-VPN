@@ -1,5 +1,6 @@
 package dev.urvpn.tunnel.ui;
 
+import android.app.Dialog;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -15,6 +16,7 @@ import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
+import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
@@ -50,6 +52,9 @@ public final class LocationsFragment extends Fragment {
     private ProgressBar progress;
     private TextView sortButton;
     private TextView filterButton;
+    private RecyclerView list;
+    private SwipeRefreshLayout swipe;
+    private boolean nodesLoading;
     private int requestId;
     private int nodeRequestId;
     private Runnable pendingSearch;
@@ -64,7 +69,7 @@ public final class LocationsFragment extends Fragment {
         progress = v.findViewById(R.id.locations_progress);
         sortButton = v.findViewById(R.id.sort_button);
         filterButton = v.findViewById(R.id.filter_button);
-        RecyclerView list = v.findViewById(R.id.locations_list);
+        list = v.findViewById(R.id.locations_list);
         list.setLayoutManager(new LinearLayoutManager(requireContext()));
         list.setAdapter(adapter);
         v.findViewById(R.id.best_available_button).setOnClickListener(view -> controller.setDestination(
@@ -83,7 +88,7 @@ public final class LocationsFragment extends Fragment {
                 handler.postDelayed(pendingSearch, 450);
             }
         });
-        androidx.swiperefreshlayout.widget.SwipeRefreshLayout swipe = v.findViewById(R.id.swipe);
+        swipe = v.findViewById(R.id.swipe);
         swipe.setOnRefreshListener(() -> {
             load(search.getText().toString());
             swipe.setRefreshing(false);
@@ -198,10 +203,20 @@ public final class LocationsFragment extends Fragment {
      * location — the SDK chooses the exits inside it.
      */
     private void onPicked(LocationEntry entry) {
+        applyAndConnect(entry, "");
+    }
+
+    /**
+     * The one way a choice leaves this screen, whether the row itself was tapped or a node was
+     * picked: the place applies at once (with the chosen exit node pinned, or with no pin for
+     * "Otomatis"), and an idle tunnel connects right away — always through MainActivity's
+     * connect, so the VPN consent flow runs on every path.
+     */
+    private void applyAndConnect(LocationEntry entry, String providerId) {
         if ("best_available".equals(entry.type)) {
             controller.setDestination(destinationJson("best_available", "", "", "", "", "", ""), "");
         } else {
-            controller.setDestination(entry.toJson(), "");
+            controller.setDestination(entry.toJson(), providerId);
         }
         TunnelState s = controller.state();
         if (!s.isBusy() && !s.isConnected() && s.status != TunnelState.Status.SIGNED_OUT) {
@@ -211,60 +226,65 @@ public final class LocationsFragment extends Fragment {
     }
 
     /**
-     * The optional node picker: lists the location's exit nodes so one can be pinned. A loading
-     * dialog covers the fetch; when it fails, the location stays usable (it was already applied)
-     * and the dialog only offers a retry.
+     * The optional node picker: the count chip opens a dialog named after the place. While the
+     * exit nodes load, the dialog shows an indeterminate progress row and the list behind is
+     * disabled; then it lists "Otomatis" (exactly the row tap) followed by one row per node —
+     * labels only, because the exit IP is only known after connecting. A failed fetch shows
+     * the error in the dialog with a retry; never a toast or a snackbar.
      */
     private void onPickNode(LocationEntry entry) {
         if ("best_available".equals(entry.type)) return;
-        final String json = entry.toJson().toString();
         final int id = ++nodeRequestId;
-        final android.app.Dialog loading = new MaterialAlertDialogBuilder(requireContext())
-                .setTitle(R.string.provider_pick_title)
-                .setMessage(R.string.loading_nodes)
-                .setView(new ProgressBar(requireContext()))
+        setNodesLoading(true);
+        final Dialog loading = new MaterialAlertDialogBuilder(requireContext())
+                .setTitle(entry.label())
+                .setView(R.layout.item_node_loading)
                 .setNegativeButton(R.string.action_cancel, null)
                 .create();
         loading.setCanceledOnTouchOutside(false);
+        // any way out of the loading dialog — Cancel, back, or the fetch finishing — frees the list
+        loading.setOnDismissListener(d -> { if (id == nodeRequestId) setNodesLoading(false); });
         loading.show();
         controller.providers(entry.locationId, false, (providers, err) -> {
-            if (getActivity() == null) return;
+            if (!loading.isShowing()) return; // the user closed the loading dialog first
             try {
                 loading.dismiss();
             } catch (Throwable ignored) {}
-            if (id != nodeRequestId) return; // a newer chip took over
-            if (err != null) {
+            if (id != nodeRequestId || getView() == null) return;
+            if (err != null || providers == null || providers.isEmpty()) {
                 new MaterialAlertDialogBuilder(requireContext())
-                        .setTitle(R.string.provider_pick_title)
-                        .setMessage(getString(R.string.provider_pick_message) + "\n\n" + providerErrorText(err))
+                        .setTitle(entry.label())
+                        .setMessage(getString(R.string.provider_pick_message) + "\n\n"
+                                + providerErrorText(err == null ? "0" : err))
                         .setPositiveButton(R.string.action_retry, (d, w) -> onPickNode(entry))
                         .setNegativeButton(R.string.action_cancel, null)
                         .show();
                 return;
             }
-            String[] autoLabel = new String[]{getString(R.string.provider_auto)};
-            final List<ProviderEntry>[] holders = new List[]{new ArrayList<>()};
             List<String> labels = new ArrayList<>();
-            labels.add(autoLabel[0]);
-            holders[0] = providers == null ? new ArrayList<>() : providers;
-            for (ProviderEntry p : holders[0]) {
+            labels.add(getString(R.string.provider_auto)); // same choice as tapping the row
+            for (ProviderEntry p : providers) {
                 String speed = p.estimatedBytesPerSecond > 0 ? " · " + getString(R.string.provider_speed, BytesFormat.format(p.estimatedBytesPerSecond) + "/s") : "";
                 labels.add(p.flagEmoji() + " " + p.label() + speed);
             }
             new MaterialAlertDialogBuilder(requireContext())
-                    .setTitle(R.string.provider_pick_title)
-                    .setMessage(getString(R.string.provider_pick_message))
+                    .setTitle(entry.label())
+                    .setMessage(R.string.provider_pick_message)
                     .setItems(labels.toArray(new CharSequence[0]), (dialog, which) -> {
-                        if (which == 0) {
-                            controller.setDestination(toJson(json), "");
-                        } else {
-                            ProviderEntry p = holders[0].get(which - 1);
-                            controller.setDestination(toJson(json), p.clientId);
-                        }
+                        // "Otomatis" is the row tap again; a node pins that provider's exit
+                        if (which == 0) applyAndConnect(entry, "");
+                        else applyAndConnect(entry, providers.get(which - 1).clientId);
                     })
                     .setNegativeButton(R.string.action_cancel, null)
                     .show();
         });
+    }
+
+    /** Disables the location list and its pull-to-refresh while the node picker loads. */
+    private void setNodesLoading(boolean loading) {
+        nodesLoading = loading;
+        if (list != null) list.setEnabled(!loading);
+        if (swipe != null) swipe.setEnabled(!loading);
     }
 
     /** The provider dialog's error line, in the user's language; null when there was none. */
@@ -273,14 +293,6 @@ public final class LocationsFragment extends Fragment {
         if ("not_signed_in".equals(err)) return getString(R.string.locations_need_login);
         if ("upgrade_required".equals(err)) return getString(R.string.providers_error_upgrade);
         return getString(R.string.providers_error, err);
-    }
-
-    private static JSONObject toJson(String s) {
-        try {
-            return new JSONObject(s);
-        } catch (Exception e) {
-            return null;
-        }
     }
 
     static JSONObject destinationJson(String type, String locationId, String name, String city, String region, String country, String countryCode) {
@@ -354,9 +366,15 @@ public final class LocationsFragment extends Fragment {
             } catch (Exception ex) {
                 ((android.widget.RadioButton) radio).setChecked(false);
             }
-            // tapping the row uses the place; tapping the count chip picks a specific node
-            itemView.setOnClickListener(v -> onPicked(e));
-            count.setOnClickListener(v -> onPickNode(e));
+            // tapping the row uses the place; tapping the count chip picks a specific exit node
+            itemView.setOnClickListener(v -> {
+                if (nodesLoading) return;
+                onPicked(e);
+            });
+            count.setOnClickListener(v -> {
+                if (nodesLoading) return;
+                onPickNode(e);
+            });
             count.setClickable(true);
         }
     }

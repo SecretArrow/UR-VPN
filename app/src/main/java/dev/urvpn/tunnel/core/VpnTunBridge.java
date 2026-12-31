@@ -75,12 +75,21 @@ final class VpnTunBridge {
         closeStreams();
     }
 
+    /** The tether subnets of the moment; reported by the service as the tethering changes. */
+    private volatile List<String> extraRoutes = java.util.Collections.emptyList();
+
+    /** The tether subnets to route into the TUN for the transparent tether mode. */
+    void setExtraRoutes(List<String> routes) {
+        extraRoutes = routes == null ? java.util.Collections.emptyList() : routes;
+    }
+
     private void switchSession(TunnelSession newSession) {
         TunnelSession old = session;
-        if (newSession != null && (old == null || old != newSession)) {
+        if (newSession != null) {
             // the device's own values (its local subnets, its DNS) can differ from the defaults
-            // the interface started with: re-establish on a real change only
-            VpnTunConfig want = VpnTunConfig.fromSession(newSession);
+            // the interface started with, and the tether routes change as the hotspot or usb
+            // tethering turns on and off: re-establish on a real change only
+            VpnTunConfig want = VpnTunConfig.fromSession(newSession, extraRoutes);
             if (installed == null || !want.equals(installed)) {
                 try {
                     establish(want);
@@ -90,6 +99,7 @@ final class VpnTunBridge {
                 }
             }
         }
+        if (old == newSession) return; // the same session: only the config could have changed
         if (receiveSub != null) {
             try {
                 receiveSub.close();
@@ -113,6 +123,11 @@ final class VpnTunBridge {
         VpnService.Builder b = service.new Builder();
         b.setSession("UR VPN");
         b.setMtu(config.mtu);
+        // The packet loop uses plain blocking streams: with the default non-blocking fd
+        // every EAGAIN write throws and the catch silently drops a return packet (a full
+        // TUN queue bursts under load), and every empty read returns 0, turning the loop
+        // into a 50 ms poll.
+        b.setBlocking(true);
         b.setMetered(false);
         b.addAddress(config.addressV4, config.prefixV4);
         b.addAddress(config.addressV6, config.prefixV6);
@@ -120,6 +135,10 @@ final class VpnTunBridge {
         for (String dns : config.dnsV6) b.addDnsServer(dns);
         for (String route : config.routesV4) addRoute(b, route);
         for (String route : config.routesV6) addRoute(b, route);
+        // the tether subnets, so packets the kernel forwards into the TUN reach the SDK's
+        // route-local NAT (the transparent tether mode); they sit inside the private ranges
+        // the capture routes deliberately exclude, and are harmless when the proxy is off
+        for (String route : config.extraRoutes) addRoute(b, route);
         // the app itself must stay outside the TUN, or the SDK's own connections to the
         // network would loop back into the interface (both build variants, only one exists)
         for (String pkg : selfPackages) {
@@ -129,12 +148,28 @@ final class VpnTunBridge {
                 // the other build variant is simply not installed here
             }
         }
-        closeStreams();
-        pfd = b.establish(); // null when the VPN was revoked, an exception when not consented
-        if (pfd == null) throw new IOException("vpn_establish_rejected");
-        tunIn = new FileInputStream(pfd.getFileDescriptor());
-        tunOut = new FileOutputStream(pfd.getFileDescriptor());
+        // Establish first and keep the old interface until the new one is up: the platform
+        // deactivates the old interface only after this succeeds, and "if the new interface
+        // cannot be created, the existing interface and its file descriptor remain
+        // untouched" (Builder.establish).
+        android.os.ParcelFileDescriptor newPfd = b.establish(); // null when the VPN was revoked
+        if (newPfd == null) throw new IOException("vpn_establish_rejected");
+        FileInputStream oldIn = tunIn;
+        FileOutputStream oldOut = tunOut;
+        android.os.ParcelFileDescriptor oldPfd = pfd;
+        tunIn = new FileInputStream(newPfd.getFileDescriptor());
+        tunOut = new FileOutputStream(newPfd.getFileDescriptor());
+        pfd = newPfd;
         installed = config;
+        try {
+            if (oldIn != null) oldIn.close();
+        } catch (Throwable ignored) {}
+        try {
+            if (oldOut != null) oldOut.close();
+        } catch (Throwable ignored) {}
+        try {
+            if (oldPfd != null) oldPfd.close();
+        } catch (Throwable ignored) {}
     }
 
     private static void addRoute(VpnService.Builder b, String route) throws IOException {

@@ -14,7 +14,7 @@ android {
         minSdk 26
         targetSdk 36
         versionCode ((findProperty('versionCode') ?: '1') as Integer)
-        versionName (findProperty('versionName') ?: '1.5.0')
+        versionName (findProperty('versionName') ?: '1.6.0')
         // The gomobile AAR ships arm64-v8a, armeabi-v7a and x86_64 (about 85 MB of native library
         // each). Keep all three so the app also runs on emulators and Chromebooks; the libraries
         // are compressed inside the APK (packagingOptions below). A phone-only APK is about a third:

@@ -25,7 +25,10 @@ public final class VpnTunConfig {
     /** connect/tun.go: host 150 of the first free 10.a.b.0/24; fd00:7572:6e65::/48 host 2. */
     static final String DEFAULT_ADDRESS_V4 = "10.0.0.150";
     static final String DEFAULT_ADDRESS_V6 = "fd00:7572:6e65::2";
-    static final int PREFIX_V4 = 24;
+    /** connect/tun.go: android assigns the tunnel address "alone, /32" — a /24 would claim
+     *  a whole 10.a.b.0/24 on-link through the TUN and collide with the phone's LAN when
+     *  the LAN is that /24. */
+    static final int PREFIX_V4 = 32;
     static final int PREFIX_V6 = 64;
     static final int DEFAULT_MTU = 1280;
 
@@ -47,32 +50,65 @@ public final class VpnTunConfig {
     public final List<String> dnsV6;
     public final List<String> routesV4;
     public final List<String> routesV6;
+    /** The tether subnets, routed into the TUN for the transparent tether mode on top of the
+     *  capture routes (which deliberately exclude the private ranges). */
+    public final List<String> extraRoutes;
     public final int mtu;
 
     private VpnTunConfig(String addressV4, String addressV6, List<String> dnsV4, List<String> dnsV6,
-                         List<String> routesV4, List<String> routesV6, int mtu) {
+                         List<String> routesV4, List<String> routesV6, List<String> extraRoutes, int mtu) {
         this.addressV4 = addressV4;
         this.prefixV4 = PREFIX_V4;
         this.addressV6 = addressV6;
-        this.prefixV6 = PREFIX_V6;
+        this.prefixV6 = prefixLengthIpv6();
         this.dnsV4 = dnsV4;
         this.dnsV6 = dnsV6;
         this.routesV4 = routesV4;
         this.routesV6 = routesV6;
+        this.extraRoutes = extraRoutes == null ? java.util.Collections.emptyList() : extraRoutes;
         this.mtu = mtu;
+    }
+
+    /** A DNS server equal to the TUN's own address is unusable: the kernel locally
+     *  terminates packets to an assigned address, so those queries never appear on the
+     *  descriptor (the SDK's own app filters the same collision). */
+    private static List<String> dnsNotSelf(String tunnelAddress, List<String> dns, String fallback) {
+        List<String> out = new ArrayList<>();
+        for (String d : dns) {
+            if (d != null && !d.isEmpty() && !d.equals(tunnelAddress)) out.add(d);
+        }
+        if (out.isEmpty()) out.add(fallback);
+        return out;
+    }
+
+    /** The SDK's prefix length for the IPv6 tunnel address; constant fallback for the JVM tests. */
+    private static int prefixLengthIpv6() {
+        try {
+            return (int) Sdk.getTunnelLocalPrefixLengthIpv6();
+        } catch (Throwable t) {
+            return PREFIX_V6;
+        }
     }
 
     /** The configuration the running session's device wants; falls back per value, never throws. */
     static VpnTunConfig fromSession(TunnelSession session) {
+        return fromSession(session, null);
+    }
+
+    /** The same configuration plus the tether subnets for the transparent tether mode. */
+    static VpnTunConfig fromSession(TunnelSession session, List<String> extraRoutes) {
         String addr4 = session == null ? "" : session.tunnelLocalAddress();
         if (addr4 == null || addr4.isEmpty()) addr4 = DEFAULT_ADDRESS_V4;
         String addr6 = session == null ? "" : session.tunnelLocalAddressIpv6();
         if (addr6 == null || addr6.isEmpty()) addr6 = DEFAULT_ADDRESS_V6;
         List<String> dns4 = session == null ? null : session.tunnelDnsAddresses(false);
         if (dns4 == null || dns4.isEmpty()) dns4 = defaultDns(false);
+        else dns4 = dnsNotSelf(addr4, dns4, DEFAULT_DNS_V4);
         List<String> dns6 = session == null ? null : session.tunnelDnsAddresses(true);
         if (dns6 == null || dns6.isEmpty()) dns6 = defaultDns(true);
-        return new VpnTunConfig(addr4, addr6, dns4, dns6, captureRoutes(false), captureRoutes(true), defaultMtu());
+        else dns6 = dnsNotSelf(addr6, dns6, DEFAULT_DNS_V6);
+        return new VpnTunConfig(addr4, addr6, dns4, dns6, captureRoutes(false), captureRoutes(true),
+                extraRoutes, defaultMtu());
     }
 
     /** The static configuration, used before the first session of a run exists. */
@@ -247,7 +283,8 @@ public final class VpnTunConfig {
         VpnTunConfig c = (VpnTunConfig) o;
         return addressV4.equals(c.addressV4) && addressV6.equals(c.addressV6)
                 && mtu == c.mtu && dnsV4.equals(c.dnsV4) && dnsV6.equals(c.dnsV6)
-                && routesV4.equals(c.routesV4) && routesV6.equals(c.routesV6);
+                && routesV4.equals(c.routesV4) && routesV6.equals(c.routesV6)
+                && extraRoutes.equals(c.extraRoutes);
     }
 
     @Override
@@ -259,6 +296,7 @@ public final class VpnTunConfig {
         h = 31 * h + dnsV6.hashCode();
         h = 31 * h + routesV4.hashCode();
         h = 31 * h + routesV6.hashCode();
+        h = 31 * h + extraRoutes.hashCode();
         return h;
     }
 

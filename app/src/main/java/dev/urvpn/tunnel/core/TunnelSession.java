@@ -120,7 +120,7 @@ final class TunnelSession {
             if (device == null) throw new SdkException("SDK: device tidak dibuat");
 
             TunnelSession s = new TunnelSession(manager, device);
-            s.applySafety(blockerEnabled, singleExit);
+            s.applySafety(blockerEnabled, singleExit, hotspotProxyEnabled);
             s.addListeners(cb);
             s.openHotspotProxy(hotspotProxyEnabled, cb);
             return s;
@@ -142,12 +142,14 @@ final class TunnelSession {
      * post-quantum sessions only, and optionally a window of exactly one exit so the exit IP
      * is deterministic. Verified after applying; a mismatch is a security failure.
      */
-    private void applySafety(boolean blockerEnabled, boolean singleExit) {
+    private void applySafety(boolean blockerEnabled, boolean singleExit, boolean routeLocal) {
         call(() -> device.setProvideMode(0));                 // ProvideModeNone
         call(() -> device.setProvidePaused(true));
         call(() -> device.setProvideExtender(false));
         call(() -> device.setProvideExtenderPortMapping(false));
-        call(() -> device.setRouteLocal(false));
+        // route-local is a client feature: tethered gadgets that reach the TUN ride this
+        // client's exits (consuming, never providing), so it follows the hotspot switch
+        call(() -> device.setRouteLocal(routeLocal));
 
         PerformanceProfile loaded = Sdk.defaultPerformanceProfile();
         final PerformanceProfile profile = loaded == null ? new PerformanceProfile() : loaded;
@@ -679,6 +681,7 @@ final class TunnelSession {
     /** Turns the hotspot proxy on or off while the session runs. */
     void setHotspotProxyEnabled(boolean on) {
         call(() -> device.setHotspotProxyEnabled(on));
+        call(() -> device.setRouteLocal(on)); // the transparent tether path follows the switch
     }
 
     /** Reports the current tether interfaces (the service re-reports them as they change). */
@@ -686,6 +689,7 @@ final class TunnelSession {
         HotspotProxy p = hotspotProxy;
         if (p == null) return;
         call(() -> p.setInterfaces(interfaces));
+        call(() -> device.networkChanged()); // let the proxy and the NAT re-evaluate at once
     }
 
     /** The proxy's status and devices in one object for the dashboard; null when unavailable. */

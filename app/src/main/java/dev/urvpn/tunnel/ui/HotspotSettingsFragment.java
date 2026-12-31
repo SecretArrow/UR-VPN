@@ -1,5 +1,8 @@
 package dev.urvpn.tunnel.ui;
 
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.net.Uri;
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -24,9 +27,12 @@ import dev.urvpn.tunnel.util.BytesFormat;
 
 /** The hotspot proxy category: the on/off, the endpoints, the credentials, the devices. */
 public final class HotspotSettingsFragment extends Fragment {
+    /** How long the copy button keeps its confirmation before settling back. */
+    private static final long COPY_SETTLE_MS = 2000;
     private TunnelController controller;
     private View hotspotProxyBody;
     private TextView hotspotProxyStatus;
+    private LinearLayout hotspotProxyEndpoints;
     private TextView hotspotProxyDetails;
     private TextView hotspotProxyDevicesTitle;
     private LinearLayout hotspotProxyDevices;
@@ -45,6 +51,7 @@ public final class HotspotSettingsFragment extends Fragment {
         MaterialSwitch hotspotProxy = v.findViewById(R.id.opt_hotspot_proxy);
         hotspotProxyBody = v.findViewById(R.id.hotspot_proxy_body);
         hotspotProxyStatus = v.findViewById(R.id.hotspot_proxy_status);
+        hotspotProxyEndpoints = v.findViewById(R.id.hotspot_proxy_endpoints);
         hotspotProxyDetails = v.findViewById(R.id.hotspot_proxy_details);
         hotspotProxyDevicesTitle = v.findViewById(R.id.hotspot_proxy_devices_title);
         hotspotProxyDevices = v.findViewById(R.id.hotspot_proxy_devices);
@@ -89,6 +96,7 @@ public final class HotspotSettingsFragment extends Fragment {
         lastProxyJson = json;
         lastProxyPref = pref;
         hotspotProxyBody.setVisibility(pref ? View.VISIBLE : View.GONE);
+        hotspotProxyEndpoints.removeAllViews();
         if (!pref) return;
 
         JSONObject p = null;
@@ -106,18 +114,18 @@ public final class HotspotSettingsFragment extends Fragment {
         }
         String error = p.optString("error", "");
         boolean listening = p.optBoolean("listening", false);
+        String user = p.optString("username", "");
+        String pass = p.optString("password", "");
         if (listening) {
+            hotspotProxyStatus.setText(R.string.hotspot_proxy_status_active);
             JSONArray eps = p.optJSONArray("endpoints");
-            StringBuilder sb = new StringBuilder(getString(R.string.hotspot_proxy_status_active));
             for (int i = 0; eps != null && i < eps.length(); i++) {
                 JSONObject e = eps.optJSONObject(i);
                 if (e == null) continue;
-                sb.append('\n').append(e.optString("interface")).append("  ")
-                        .append(e.optString("host")).append("  ·  HTTP ")
-                        .append(e.optLong("http_port")).append("  ·  SOCKS5 ")
-                        .append(e.optLong("socks_port"));
+                hotspotProxyEndpoints.addView(endpointRow(e, user, pass));
             }
-            hotspotProxyStatus.setText(sb.toString());
+        } else if ("hotspot_proxy_error_no_hotspot".equals(error)) {
+            hotspotProxyStatus.setText(R.string.hotspot_proxy_error_no_hotspot);
         } else if ("hotspot_proxy_error_listen_failed".equals(error)) {
             hotspotProxyStatus.setText(R.string.hotspot_proxy_error_listen);
         } else if ("hotspot_proxy_error_closed".equals(error)) {
@@ -130,8 +138,6 @@ public final class HotspotSettingsFragment extends Fragment {
                     : getString(R.string.hotspot_proxy_off_hint));
         }
         StringBuilder d = new StringBuilder();
-        String user = p.optString("username", "");
-        String pass = p.optString("password", "");
         if (!user.isEmpty()) {
             d.append(getString(R.string.hotspot_proxy_credentials)).append('\n')
                     .append("user: ").append(user).append('\n')
@@ -169,6 +175,64 @@ public final class HotspotSettingsFragment extends Fragment {
             JSONObject dv = blocked.optJSONObject(i);
             if (dv != null) hotspotProxyDevices.addView(deviceRow(dv, true));
         }
+    }
+
+    /** One proxy endpoint: its interface, address and ports, and the one-tap copy of its proxy URL. */
+    private View endpointRow(JSONObject e, String user, String pass) {
+        LinearLayout row = new LinearLayout(requireContext());
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        TextView info = new TextView(requireContext());
+        info.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        info.setText(e.optString("interface") + "  " + e.optString("host")
+                + "  ·  HTTP " + e.optLong("http_port")
+                + "  ·  SOCKS5 " + e.optLong("socks_port"));
+        info.setTextAppearance(R.style.Widget_UrVpn_Label);
+        android.widget.Button copy = new android.widget.Button(requireContext(),
+                null, 0, com.google.android.material.R.style.Widget_Material3_Button_TextButton);
+        copy.setText(R.string.hotspot_proxy_copy);
+        copy.setAllCaps(false);
+        String url = proxyUrlWithCredentials(e, user, pass);
+        copy.setOnClickListener(v -> copyProxyUrl(copy, url));
+        row.addView(info);
+        row.addView(copy);
+        return row;
+    }
+
+    /** The endpoint's proxy URL with the credentials embedded, e.g. "socks5h://user:pass@192.168.43.1:8219".
+     *  The SDK's own URLs already carry them; this keeps them in even when it does not. */
+    private static String proxyUrlWithCredentials(JSONObject e, String user, String pass) {
+        String socks = e.optString("socks_url", "");
+        String http = e.optString("http_url", "");
+        String url = socks.isEmpty() ? http : socks;
+        String scheme = socks.isEmpty() ? "http" : "socks5h";
+        if (url.isEmpty()) {
+            // no SDK URL: build one from the row's own host and port
+            url = scheme + "://" + e.optString("host") + ":"
+                    + e.optLong(socks.isEmpty() ? "http_port" : "socks_port");
+        }
+        int schemeEnd = url.indexOf("://");
+        if (schemeEnd < 0 || url.indexOf('@', schemeEnd) > schemeEnd) {
+            return url; // an unknown shape, or the credentials are already in
+        }
+        if (user.isEmpty() && pass.isEmpty()) return url;
+        String credentials = Uri.encode(user) + ":" + Uri.encode(pass) + "@";
+        return url.substring(0, schemeEnd + 3) + credentials + url.substring(schemeEnd + 3);
+    }
+
+    /** Puts the proxy URL on the clipboard; the button itself confirms the copy, then settles back. */
+    private void copyProxyUrl(android.widget.Button button, String url) {
+        ClipboardManager clipboard = requireContext().getSystemService(ClipboardManager.class);
+        if (clipboard != null && !url.isEmpty()) {
+            clipboard.setPrimaryClip(ClipData.newPlainText(
+                    getString(R.string.card_hotspot_title), url));
+        }
+        button.setEnabled(false);
+        button.setText(R.string.hotspot_proxy_copied);
+        button.postDelayed(() -> {
+            button.setText(R.string.hotspot_proxy_copy);
+            button.setEnabled(true);
+        }, COPY_SETTLE_MS);
     }
 
     /** One joined gadget: its address, its transfer, and the cut-off / allow action. */

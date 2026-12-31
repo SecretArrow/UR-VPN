@@ -33,11 +33,55 @@ final class TetherIfaces {
         if (n.equals("ap0") || n.equals("ap1") || n.equals("wlan1") || n.equals("wlan2")
                 || n.equals("swlan0") || n.startsWith("ap_br")) return true;
         // usb tethering: the rndis / ncm / ecm gadgets and the plain usb ethernet
+        // (android's own tetherableUsbRegexs are "usb\d" and "rndis\d": match any usb<N>)
         if (n.startsWith("rndis") || n.startsWith("ncm") || n.startsWith("ecm")
-                || n.equals("usb0") || n.equals("usb1") || n.equals("usb_rndis0")) return true;
+                || n.matches("usb\\d+") || n.equals("usb_rndis0")) return true;
         // the bluetooth pan
         if (n.equals("bt-pan") || n.equals("bt_pan") || n.matches("pan\\d+")) return true;
         return false;
+    }
+
+    /** The subnets to route into the TUN for the transparent tether mode: every reported
+     *  tether prefix with its host bits cleared ("192.168.43.1/24" -> "192.168.43.0/24").
+     *  Pure conversion; an unreadable list yields an empty result. */
+    static java.util.List<String> routesFor(com.bringyour.hotspot.HotspotInterfaceList interfaces) {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        try {
+            for (int i = 0; i < interfaces.len(); i++) {
+                com.bringyour.hotspot.HotspotInterface iface = interfaces.get(i);
+                if (iface == null) continue;
+                com.bringyour.sdk.StringList addresses = iface.getAddresses();
+                if (addresses == null) continue;
+                for (int a = 0; a < addresses.len(); a++) {
+                    String cidr = networkCidr(addresses.get(a));
+                    if (cidr != null && !out.contains(cidr)) out.add(cidr);
+                }
+            }
+        } catch (Throwable ignored) {
+            // the next report converts again
+        }
+        return out;
+    }
+
+    /** "192.168.43.1/24" -> "192.168.43.0/24"; null when the string is not an IPv4 prefix. */
+    static String networkCidr(String addressCidr) {
+        try {
+            if (addressCidr == null) return null;
+            String[] parts = addressCidr.split("/");
+            if (parts.length != 2) return null;
+            String[] octets = parts[0].split("\\.");
+            if (octets.length != 4) return null;
+            int prefix = Integer.parseInt(parts[1]);
+            if (prefix < 8 || prefix > 30) return null;
+            int mask = prefix == 0 ? 0 : (0xFFFFFFFF << (32 - prefix));
+            int addr = 0;
+            for (String o : octets) addr = (addr << 8) | (Integer.parseInt(o) & 0xFF);
+            addr &= mask;
+            return String.format(java.util.Locale.ROOT, "%d.%d.%d.%d/%d",
+                    (addr >>> 24) & 0xFF, (addr >>> 16) & 0xFF, (addr >>> 8) & 0xFF, addr & 0xFF, prefix);
+        } catch (Throwable t) {
+            return null;
+        }
     }
 
     /** "192.168.43.1" with prefix 24 -> "192.168.43.1/24", or null when it is not a private IPv4. */

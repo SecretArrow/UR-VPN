@@ -23,7 +23,6 @@ import androidx.core.app.NotificationCompat;
 import androidx.core.app.NotificationManagerCompat;
 import androidx.core.content.ContextCompat;
 
-import java.util.Arrays;
 
 import dev.urvpn.tunnel.R;
 import dev.urvpn.tunnel.ui.MainActivity;
@@ -44,6 +43,7 @@ public final class TunnelService extends VpnService {
     public static final int NOTIFICATION_ID = 41;
     public static final String ACTION_STOP = "dev.urvpn.tunnel.action.STOP";
     public static final String ACTION_ROTATE = "dev.urvpn.tunnel.action.ROTATE";
+    public static final String ACTION_APPLY_VPN = "dev.urvpn.tunnel.action.APPLY_VPN";
 
     private final TunnelController.Listener listener = state -> {
         // TunnelController posts state on the main thread
@@ -71,7 +71,7 @@ public final class TunnelService extends VpnService {
 
     private final Handler main = new Handler(Looper.getMainLooper());
     private TunnelController controller;
-    private VpnTunBridge vpn;
+    private volatile VpnTunBridge vpn;
     private boolean watching;
     private int lastSpeedSampleAt;
     private final StringBuilder lastLine = new StringBuilder();
@@ -118,13 +118,29 @@ public final class TunnelService extends VpnService {
                     collect(intent, EXTRA_ACTIVE_TETHER);
                     collect(intent, EXTRA_ACTIVE_LOCAL_ONLY);
                 } catch (Throwable ignored) {}
+                // the broadcast can fire before the new interface's IPv4 address is
+                // enumerable through NetworkInterface: re-report on a short burst,
+                // not only at the next 10 s poll
                 reportTetherInterfaces();
+                main.postDelayed(() -> { if (reportingTether) reportTetherInterfaces(); }, 500);
+                main.postDelayed(() -> { if (reportingTether) reportTetherInterfaces(); }, 2_000);
+                main.postDelayed(() -> { if (reportingTether) reportTetherInterfaces(); }, 5_000);
             }
         };
         try {
             IntentFilter filter = new IntentFilter(ACTION_TETHER_STATE_CHANGED);
-            androidx.core.content.ContextCompat.registerReceiver(this, tetherReceiver, filter,
+            // the register call returns the platform's last sticky tether state: the
+            // interfaces may already be tethered when the tunnel starts, and an OEM
+            // that does not redeliver the hidden broadcast to third-party receivers
+            // never fires onReceive at all
+            Intent sticky = androidx.core.content.ContextCompat.registerReceiver(this,
+                    tetherReceiver, filter,
                     androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED);
+            if (sticky != null) {
+                platformTethered.clear();
+                collect(sticky, EXTRA_ACTIVE_TETHER);
+                collect(sticky, EXTRA_ACTIVE_LOCAL_ONLY);
+            }
         } catch (Throwable ignored) {
             // the poll below still reports on vendors without the broadcast
         }
@@ -141,10 +157,33 @@ public final class TunnelService extends VpnService {
 
     private void reportTetherInterfaces() {
         try {
-            controller.pushHotspotInterfaces(TetherIfaces.current(platformTethered));
-        } catch (Throwable ignored) {
-            // the next poll reports again
+            com.bringyour.hotspot.HotspotInterfaceList report = TetherIfaces.current(platformTethered);
+            android.util.Log.i("TetherIfaces", "reporting " + report.len() + " tether interface(s)"
+                    + (platformTethered.isEmpty() ? "" : " from " + platformTethered));
+            controller.pushHotspotInterfaces(report);
+            reapplyVpn(report);
+        } catch (Throwable t) {
+            android.util.Log.w("TetherIfaces", "tether report failed", t);
         }
+    }
+
+    /**
+     * The tether subnets changed (or the hotspot switch did, on the next poll): rebuild the
+     * TUN's routes so the SDK's route-local NAT can carry the tethered gadgets — and clear
+     * them again when the hotspot is off. Establishing runs on the executor, never the main
+     * thread.
+     */
+    private void reapplyVpn(com.bringyour.hotspot.HotspotInterfaceList report) {
+        final VpnTunBridge b = vpn;
+        if (b == null) return;
+        final java.util.List<String> routes = controller.prefs().hotspotProxy()
+                ? TetherIfaces.routesFor(report)
+                : java.util.Collections.emptyList();
+        VPN_EXECUTOR.execute(() -> {
+            b.setExtraRoutes(routes);
+            TunnelSession ses = controller.currentSession();
+            if (ses != null) b.applySession(ses);
+        });
     }
 
     private void collect(Intent intent, String extra) {
@@ -167,6 +206,15 @@ public final class TunnelService extends VpnService {
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         String action = intent == null ? null : intent.getAction();
+        if (intent == null) {
+            // START_STICKY restart after the process was killed: the TUN went down with the
+            // process. Restore like the boot receiver does.
+            if (controller.prefs().wasRunning() && VpnService.prepare(this) == null) {
+                controller.start();
+                if (controller.prefs().deviceVpn()) startVpn();
+            }
+            return START_STICKY;
+        }
         if (ACTION_STOP.equals(action)) {
             controller.stop();
             stopVpn();
@@ -176,6 +224,13 @@ public final class TunnelService extends VpnService {
         }
         if (ACTION_ROTATE.equals(action)) {
             controller.rotate();
+        }
+        if (ACTION_APPLY_VPN.equals(action)) {
+            // the device-vpn setting changed while the service runs: apply the TUN leg at
+            // once, in both directions
+            if (controller.prefs().deviceVpn()) startVpn();
+            else stopVpn();
+            return START_STICKY;
         }
         boolean systemVpnStart = VpnService.SERVICE_INTERFACE.equals(action);
         if (systemVpnStart) {
@@ -224,32 +279,52 @@ public final class TunnelService extends VpnService {
 
     // ------------------------------------------------------------------ platform VPN (TUN)
 
+    /** establish() is a binder call that can wait seconds on a busy system server (Play
+     *  vitals: ANRs in establishVpn) — never run it on the main thread. */
+    private static final java.util.concurrent.ExecutorService VPN_EXECUTOR =
+            java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
+                Thread t = new Thread(r, "ur-vpn-establish");
+                t.setDaemon(true);
+                return t;
+            });
+    private volatile boolean vpnWanted;
+
     /** Establishes the TUN interface when the user wants the device-wide VPN. */
     private void startVpn() {
         if (vpn != null && vpn.isUp()) return;
-        VpnTunBridge bridge = new VpnTunBridge(this, Arrays.asList("dev.urvpn.tunnel", "dev.urvpn.tunnel.debug"));
-        try {
-            bridge.start(VpnTunConfig.defaults());
-            vpn = bridge;
-            // a session may already run (the connect path starts the service and controller
-            // together): attach its packet paths right away
-            TunnelSession session = controller.currentSession();
-            if (session != null) bridge.applySession(session);
-            controller.setDeviceVpnActive(true);
-        } catch (Throwable t) {
-            bridge.stop();
-            vpn = null;
-            controller.setDeviceVpnActive(false);
-            TunnelState s = controller.state();
-            if (s.isBusy() || s.isConnected()) {
-                // the tunnel itself still runs (in-app mode); the message says what is missing
-                controller.vpnError("VPN perangkat gagal dimulai: " + safeVpnError(t)
-                        + " — tunnel berjalan dalam aplikasi saja");
+        vpnWanted = true;
+        final TunnelService self = this;
+        VPN_EXECUTOR.execute(() -> {
+            if (!vpnWanted || (vpn != null && vpn.isUp())) return;
+            VpnTunBridge bridge = new VpnTunBridge(self, java.util.Collections.singletonList(self.getPackageName()));
+            try {
+                bridge.start(VpnTunConfig.defaults());
+                if (!vpnWanted) { // a stop raced the establish
+                    bridge.stop();
+                    return;
+                }
+                vpn = bridge;
+                // a session may already run (the connect path starts the service and controller
+                // together): attach its packet paths right away
+                TunnelSession session = controller.currentSession();
+                if (session != null) bridge.applySession(session);
+                controller.setDeviceVpnActive(true);
+            } catch (Throwable t) {
+                bridge.stop();
+                vpn = null;
+                controller.setDeviceVpnActive(false);
+                TunnelState s = controller.state();
+                if (s.isBusy() || s.isConnected()) {
+                    // the tunnel itself still runs (in-app mode); the message says what is missing
+                    controller.vpnError("VPN perangkat gagal dimulai: " + safeVpnError(t)
+                            + " — tunnel berjalan dalam aplikasi saja");
+                }
             }
-        }
+        });
     }
 
     private void stopVpn() {
+        vpnWanted = false;
         VpnTunBridge b = vpn;
         vpn = null;
         if (b != null) {
@@ -362,14 +437,14 @@ public final class TunnelService extends VpnService {
         return b.build();
     }
 
-    /** Starts the service when notifications are allowed; returns false when they are not. */
+    /**
+     * Starts the service. It starts even without the notification permission: the platform then
+     * only hides the status notification, but the service — and with it the tunnel and the TUN —
+     * stays alive. Denying notifications must not turn the VPN into a background process that
+     * Android freezes while the TUN still captures every app's traffic.
+     */
     public static boolean start(Context context) {
         try {
-            if (Build.VERSION.SDK_INT >= 33
-                    && ContextCompat.checkSelfPermission(context, android.Manifest.permission.POST_NOTIFICATIONS)
-                    != PackageManager.PERMISSION_GRANTED) {
-                return false;
-            }
             ContextCompat.startForegroundService(context,
                     new Intent(context, TunnelService.class).setPackage(context.getPackageName()));
             return true;

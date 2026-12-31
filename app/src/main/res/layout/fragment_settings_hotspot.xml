@@ -49,6 +49,14 @@
                     android:layout_marginTop="@dimen/space_s"
                     android:textAppearance="@style/Widget.UrVpn.Value" />
 
+                <!-- one row per tether interface: the address, the ports, the copy of its proxy URL -->
+                <LinearLayout
+                    android:id="@+id/hotspot_proxy_endpoints"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_s"
+                    android:orientation="vertical" />
+
                 <TextView
                     android:id="@+id/hotspot_proxy_details"
                     android:layout_width="match_parent"
@@ -56,6 +64,14 @@
                     android:layout_marginTop="@dimen/space_s"
                     android:fontFamily="monospace"
                     android:textIsSelectable="true"
+                    android:textAppearance="@style/Widget.UrVpn.Label" />
+
+                <TextView
+                    android:id="@+id/hotspot_proxy_mode_hint"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_s"
+                    android:text="@string/hotspot_proxy_mode_hint"
                     android:textAppearance="@style/Widget.UrVpn.Label" />
 
                 <com.google.android.material.button.MaterialButton
