@@ -758,7 +758,7 @@ final class TunnelSession {
         StringBuilder out = new StringBuilder();
         int n = interfaces == null ? 0 : (int) interfaces.len();
         for (int i = 0; i < n; i++) {
-            HotspotInterface iface = interfaces.get(i);
+            com.bringyour.hotspot.HotspotInterface iface = interfaces.get(i);
             out.append(iface.getName()).append(iface.getTethered() ? "T" : "t").append(iface.getUpstream() ? "U" : "u");
             com.bringyour.sdk.StringList addresses = iface.getAddresses();
             int a = addresses == null ? 0 : (int) addresses.len();
