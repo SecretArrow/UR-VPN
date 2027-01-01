@@ -189,8 +189,10 @@ public final class RootTetherPlan {
         if (command == null) return false;
         for (int i = 0; i < command.length(); i++) {
             char c = command.charAt(i);
+            // a comma is no shell syntax — iptables spells its flag lists with them
             boolean ok = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')
-                    || c == ' ' || c == '.' || c == '/' || c == ':' || c == '_' || c == '-' || c == '=';
+                    || c == ' ' || c == '.' || c == '/' || c == ':' || c == '_' || c == '-' || c == '='
+                    || c == ',';
             if (!ok) return false;
         }
         return !command.trim().isEmpty();
