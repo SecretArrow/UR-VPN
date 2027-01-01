@@ -218,7 +218,7 @@ public final class TunnelService extends VpnService {
         VPN_EXECUTOR.execute(() -> {
             try {
                 RootTether.get().sync(self, self.controller.prefs(),
-                        self.controller.prefs().rootTethering(BuildConfig.ROOT_TETHERING_DEFAULT),
+                        self.controller.prefs().isRootTethering(BuildConfig.ROOT_TETHERING_DEFAULT),
                         RootTetherPlan.ifaces(r),
                         VpnTunConfig.fromSession(self.controller.currentSession(), null),
                         self.getPackageName());

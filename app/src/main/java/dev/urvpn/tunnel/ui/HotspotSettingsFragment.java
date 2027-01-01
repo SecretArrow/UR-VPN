@@ -55,7 +55,7 @@ public final class HotspotSettingsFragment extends Fragment {
         controller = TunnelController.get(requireContext());
         MaterialSwitch rootTether = v.findViewById(R.id.opt_root_tether);
         rootTetherStatus = v.findViewById(R.id.root_tether_status);
-        rootTether.setChecked(controller.prefs().rootTethering(BuildConfig.ROOT_TETHERING_DEFAULT));
+        rootTether.setChecked(controller.prefs().isRootTethering(BuildConfig.ROOT_TETHERING_DEFAULT));
         rootTether.setOnCheckedChangeListener((b, checked) -> {
             controller.prefs().rootTethering(checked);
             // the service takes the rules up or down at once; the next report keeps them in step
@@ -105,7 +105,7 @@ public final class HotspotSettingsFragment extends Fragment {
     private void renderRootTether() {
         if (rootTetherStatus == null) return;
         int s = controller.prefs().rootTetherStatus();
-        if (!controller.prefs().rootTethering(BuildConfig.ROOT_TETHERING_DEFAULT)) {
+        if (!controller.prefs().isRootTethering(BuildConfig.ROOT_TETHERING_DEFAULT)) {
             rootTetherStatus.setText("");
             return;
         }

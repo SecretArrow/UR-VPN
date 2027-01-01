@@ -63,7 +63,7 @@ public final class AppPrefs {
     public void hotspotProxy(boolean v) { p.edit().putBoolean("hotspot_proxy", v).apply(); }
 
     /** Root tethering: the rooted build answers true until the user says otherwise. */
-    public boolean rootTethering(boolean def) { return p.getBoolean("root_tethering", def); }
+    public boolean isRootTethering(boolean def) { return p.getBoolean("root_tethering", def); }
     public void rootTethering(boolean v) { p.edit().putBoolean("root_tethering", v).apply(); }
 
     /** What the root tethering leg last came to; RootTether's STATUS_ constants. */
