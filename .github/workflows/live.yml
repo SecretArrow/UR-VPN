@@ -42,9 +42,7 @@ jobs:
             adb wait-for-device shell 'until [ -n "$(getprop sys.boot_completed)" ]; do sleep 2; done'
             ./gradlew installDebug installDebugAndroidTest --no-daemon
             set +e
-            ./gradlew connectedDebugAndroidTest --no-daemon \
-              -Pandroid.testInstrumentationRunnerArguments.class=dev.urvpn.tunnel.LiveTunnelInstrumentedTest \
-              "-Pandroid.testInstrumentationRunnerArguments.UR_LIVE_KEY=$UR_LIVE_KEY"
+            ./gradlew connectedDebugAndroidTest --no-daemon -Pandroid.testInstrumentationRunnerArguments.class=dev.urvpn.tunnel.LiveTunnelInstrumentedTest "-Pandroid.testInstrumentationRunnerArguments.UR_LIVE_KEY=$UR_LIVE_KEY"
             RC=$?
             set -e
             adb exec-out logcat -d -v time > /tmp/urvpn-live-logcat.txt 2>&1 || true
