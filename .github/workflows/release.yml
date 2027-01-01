@@ -60,7 +60,7 @@ jobs:
         env:
           KEYSTORE_B64: ${{ secrets.KEYSTORE_BASE64 }}
       - name: Test and build signed release APKs
-        run: ./gradlew testDebugUnitTest assembleRelease -PversionName=${{ steps.version.outputs.version }} -PversionCode=${{ steps.version.outputs.code }} --stacktrace --no-daemon
+        run: ./gradlew testPhoneDebugUnitTest testRootedDebugUnitTest assembleRelease -PversionName=${{ steps.version.outputs.version }} -PversionCode=${{ steps.version.outputs.code }} --stacktrace --no-daemon
       - name: Verify signatures
         run: |
           BT=$(ls -d $ANDROID_HOME/build-tools/*/ | sort -V | tail -1)
