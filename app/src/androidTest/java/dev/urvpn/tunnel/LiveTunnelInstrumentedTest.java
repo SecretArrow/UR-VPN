@@ -67,6 +67,7 @@ public class LiveTunnelInstrumentedTest {
         String wantCountry = "";
         try {
             long t0 = System.currentTimeMillis();
+            c.start();
             TunnelState s = waitFor(c, CONNECT_BUDGET_MS, true, 0, timeline, t0);
             assertNotNull("not connected within " + CONNECT_BUDGET_MS / 1000 + "s. timeline: " + timeline
                     + " | end state " + describe(c.state()), s);
