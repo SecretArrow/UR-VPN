@@ -41,12 +41,12 @@ jobs:
           script: |
             adb wait-for-device shell 'until [ -n "$(getprop sys.boot_completed)" ]; do sleep 2; done'
             ./gradlew installDebug installDebugAndroidTest --no-daemon
-            set +e
-            ./gradlew connectedDebugAndroidTest --no-daemon -Pandroid.testInstrumentationRunnerArguments.class=dev.urvpn.tunnel.LiveTunnelInstrumentedTest "-Pandroid.testInstrumentationRunnerArguments.UR_LIVE_KEY=$UR_LIVE_KEY"
-            RC=$?
-            set -e
+            RC=0
+            ./gradlew connectedDebugAndroidTest --no-daemon -Pandroid.testInstrumentationRunnerArguments.class=dev.urvpn.tunnel.LiveTunnelInstrumentedTest "-Pandroid.testInstrumentationRunnerArguments.UR_LIVE_KEY=$UR_LIVE_KEY" || RC=$?
             adb exec-out logcat -d -v time > /tmp/urvpn-live-logcat.txt 2>&1 || true
+            grep -h "LiveTunnel" /tmp/urvpn-live-logcat.txt | tail -80 || true
             grep -h "LIVE-SUMMARY" /tmp/urvpn-live-logcat.txt || echo "no LIVE-SUMMARY line"
+            adb exec-out run-as dev.urvpn.tunnel.debug tar -cf - no_backup/embed/logs > /tmp/urvpn-sdklogs.tar 2>/dev/null || true
             echo "gradle exit: $RC"
             exit $RC
       - name: Upload the live log
@@ -55,7 +55,9 @@ jobs:
         continue-on-error: true
         with:
           name: live-tunnel-log
-          path: /tmp/urvpn-live-logcat.txt
+          path: |
+            /tmp/urvpn-live-logcat.txt
+            /tmp/urvpn-sdklogs.tar
           retention-days: 7
       - uses: actions/upload-artifact@v4
         if: always()

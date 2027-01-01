@@ -43,10 +43,8 @@ jobs:
             # VpnService tests can establish a TUN without the consent dialog
             adb shell cmd appops set dev.urvpn.tunnel.debug android:activate_vpn allow
             adb shell appops get dev.urvpn.tunnel.debug
-            set +e
-            ./gradlew connectedDebugAndroidTest --stacktrace --no-daemon
-            RC=$?
-            set -e
+            RC=0
+            ./gradlew connectedDebugAndroidTest --stacktrace --no-daemon || RC=$?
             # diagnostics for the VPN service: what the system thinks of it
             adb shell dumpsys activity services dev.urvpn.tunnel.debug > /tmp/urvpn-dumpsys.txt 2>&1 || true
             adb exec-out logcat -d -v time > /tmp/urvpn-logcat.txt 2>&1 || true

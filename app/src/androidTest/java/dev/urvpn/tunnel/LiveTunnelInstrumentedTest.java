@@ -55,7 +55,9 @@ public class LiveTunnelInstrumentedTest {
         key = null;
         final TunnelController c = TunnelController.get(ctx);
         c.prefs().credentialMode("api_key");
+        c.prefs().sdkLogEnabled(true); // the SDK's own log comes off the device with the diagnostics
         c.setDestination(destination("best_available", "", "", "", "", "", ""), "");
+        final StringBuilder timeline = new StringBuilder();
 
         int ok = 0;
         int drops = 0;
@@ -65,8 +67,9 @@ public class LiveTunnelInstrumentedTest {
         String wantCountry = "";
         try {
             long t0 = System.currentTimeMillis();
-            TunnelState s = waitFor(c, CONNECT_BUDGET_MS, true, 0);
-            assertNotNull("not connected within " + CONNECT_BUDGET_MS / 1000 + "s: " + c.state().message, s);
+            TunnelState s = waitFor(c, CONNECT_BUDGET_MS, true, 0, timeline, t0);
+            assertNotNull("not connected within " + CONNECT_BUDGET_MS / 1000 + "s. timeline: " + timeline
+                    + " | end state " + describe(c.state()), s);
             long connectSec = (System.currentTimeMillis() - t0) / 1000;
             Log.i(TAG, "connected in " + connectSec + "s, providers=" + s.providersConnected);
 
@@ -106,8 +109,9 @@ public class LiveTunnelInstrumentedTest {
                 c.setDestination(destination(country.type, country.locationId, country.name, country.city,
                         country.region, country.country, country.countryCode), "");
                 Thread.sleep(3_000);
-                TunnelState p = waitFor(c, CONNECT_BUDGET_MS, true, before);
-                assertNotNull("not reconnected to " + wantCountry + ": " + c.state().message, p);
+                TunnelState p = waitFor(c, CONNECT_BUDGET_MS, true, before, timeline, System.currentTimeMillis());
+                assertNotNull("not reconnected to " + wantCountry + ". timeline: " + timeline
+                        + " | end state " + describe(c.state()), p);
                 Thread.sleep(2_000);
                 TunnelHttp.Request r = new TunnelHttp.Request();
                 r.url = TRACE;
@@ -140,16 +144,23 @@ public class LiveTunnelInstrumentedTest {
         }
     }
 
-    /** Polls the state once a second, logging every change; null when the budget runs out. */
-    private static TunnelState waitFor(TunnelController c, long budgetMs, boolean wantProviders, long exitCheckedAfter)
-            throws InterruptedException {
+    private static String describe(TunnelState s) {
+        return s.status + " providers=" + s.providersConnected + " exit=" + (s.exitIp.isEmpty() ? "-" : s.exitIp)
+                + " msg=[" + s.message + "] network=[" + s.networkName + "] key=[" + s.activeKeyLabel + "]";
+    }
+
+    /** Polls the state once a second, logging and recording every change; null when the budget runs out. */
+    private static TunnelState waitFor(TunnelController c, long budgetMs, boolean wantProviders, long exitCheckedAfter,
+                                       StringBuilder timeline, long t0) throws InterruptedException {
         long until = System.currentTimeMillis() + budgetMs;
         String last = "";
         while (System.currentTimeMillis() < until) {
             TunnelState s = c.state();
-            String line = s.status + " providers=" + s.providersConnected + " exit=" + (s.exitIp.isEmpty() ? "-" : s.exitIp);
+            String line = describe(s);
             if (!line.equals(last)) {
-                Log.i(TAG, "state " + ((System.currentTimeMillis() % 100_000L) / 1000) + "s " + line + " " + s.message);
+                long sec = (System.currentTimeMillis() - t0) / 1000;
+                Log.i(TAG, "state +" + sec + "s " + line);
+                if (timeline.length() < 1800) timeline.append("[").append(sec).append("s] ").append(line).append(" ; ");
                 last = line;
             }
             if (s.isConnected() && (!wantProviders || s.providersConnected > 0) && s.exitIpCheckedAt > exitCheckedAfter) {
