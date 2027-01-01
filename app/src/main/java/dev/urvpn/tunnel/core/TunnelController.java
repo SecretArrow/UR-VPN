@@ -85,6 +85,7 @@ public final class TunnelController {
      *  a reconnect lands on the very IP the run just recorded, and switching exits on every
      *  blip is what made the tunnel look unstable. */
     private volatile boolean exitPolicySpent;
+    private volatile long lastClientPruneAt;
     private long lastAutoSwitchAt;
     private volatile boolean walkRunning;
     private String lastPublished = "";
@@ -312,6 +313,31 @@ public final class TunnelController {
             TunnelSession ses = session;
             if (ses != null) ses.networkChanged();
         });
+    }
+
+    /**
+     * Removes this app's leftover clients from the key's network (see {@link ClientHousekeeping}),
+     * off the worker: a couple of network calls that must never hold up a connect.
+     */
+    private void pruneClients(ApiKeyManager.Entry entry, String keepClientId, boolean atLimit) {
+        final String key = entry.key;
+        final String keep = keepClientId == null ? "" : keepClientId;
+        Thread t = new Thread(() -> {
+            try {
+                List<Provisioner.ClientRecord> clients = provisioner.listClients(key);
+                for (String id : ClientHousekeeping.plan(clients, keep, atLimit, System.currentTimeMillis())) {
+                    try {
+                        provisioner.removeClient(key, id);
+                    } catch (Throwable ignored) {
+                        // the next pass, or the user, gets it
+                    }
+                }
+            } catch (Throwable ignored) {
+                // housekeeping is best effort; the network's own retry still runs
+            }
+        }, "ur-client-prune");
+        t.setDaemon(true);
+        t.start();
     }
 
     /** The DNS resolver in force, for diagnostics; empty without a session. */
@@ -812,6 +838,11 @@ public final class TunnelController {
             publishActiveCredential(clientId);
             return jwt;
         }
+        if (clientId == null || clientId.isEmpty()) {
+            // a first client for this installation: clear the leftovers of earlier ones first,
+            // so the plan's client limit is spent on devices that exist
+            pruneClients(entry, "", false);
+        }
         try {
             String instanceId = installationId();
             if (instanceId.isEmpty()) {
@@ -912,6 +943,17 @@ public final class TunnelController {
         b.stallReason = window.optString("stall_reason", "");
         String limit = ses.clientLimitStatus();
         if ("client_limit_exceeded".equals(limit)) {
+            if (System.currentTimeMillis() - lastClientPruneAt > 60_000L) {
+                lastClientPruneAt = System.currentTimeMillis();
+                ApiKeyManager.Entry entry = null;
+                for (ApiKeyManager.Entry e : keys.list()) {
+                    if (e.id.equals(activeKeyId)) {
+                        entry = e;
+                        break;
+                    }
+                }
+                if (entry != null) pruneClients(entry, keys.prefsFor(entry.id).clientId(), true);
+            }
             b.status = TunnelState.Status.CLIENT_LIMIT;
             b.clientLimitRetryAt = ses.clientLimitRetryAt();
             b.message = "Network Anda mencapai batas client bersamaan";

@@ -52,6 +52,7 @@ public class LiveTunnelInstrumentedTest {
         ApiKeyManager keys = new ApiKeyManager(secrets);
         for (ApiKeyManager.Entry e : keys.list()) keys.remove(e.id);
         assertTrue(keys.add("live", key.trim()));
+        final String cleanupKey = key.trim();
         key = null;
         final TunnelController c = TunnelController.get(ctx);
         c.prefs().credentialMode("api_key");
@@ -130,6 +131,13 @@ public class LiveTunnelInstrumentedTest {
                 c.stop();
             } catch (Throwable ignored) {
                 // nothing to recover in a test
+            }
+            // the plan allows few clients: the one this run provisioned must not outlive it
+            try {
+                String id = keys.prefsFor(keys.list().get(0).id).clientId();
+                if (!id.isEmpty()) new dev.urvpn.tunnel.core.Provisioner(false).removeClient(cleanupKey, id);
+            } catch (Throwable ignored) {
+                // the app's own housekeeping removes it later
             }
         }
 

@@ -13,6 +13,7 @@ import java.net.HttpURLConnection;
 import java.net.URI;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -26,8 +27,8 @@ import java.util.List;
 public final class Provisioner {
     public static final String API_BASE = "https://api.bringyour.com";
     private static final int MAX_BODY = 2 * 1024 * 1024;
-    private static final String DEVICE_SPEC = "urvpn-android/tunnel";
-    private static final String DESCRIPTION = "UR VPN Tunnel installation";
+    static final String DEVICE_SPEC = "urvpn-android/tunnel";
+    static final String DESCRIPTION = "UR VPN Tunnel installation";
 
     /** A failure with a stable code the UI can branch on. */
     public static final class ProvisionException extends Exception {
@@ -222,6 +223,63 @@ public final class Provisioner {
             return o != null && Json.obj(o, "error") == null ? o : null;
         } catch (Exception e) {
             return null;
+        }
+    }
+
+    /** One client registered on the API key's network. */
+    public static final class ClientRecord {
+        public final String clientId;
+        public final String description;
+        public final String deviceSpec;
+        /** Last authentication, unix millis; 0 when the network did not say. */
+        public final long authTimeMillis;
+        /** Connections the client holds right now. */
+        public final int connections;
+
+        ClientRecord(String clientId, String description, String deviceSpec, long authTimeMillis, int connections) {
+            this.clientId = clientId == null ? "" : clientId;
+            this.description = description == null ? "" : description;
+            this.deviceSpec = deviceSpec == null ? "" : deviceSpec;
+            this.authTimeMillis = authTimeMillis;
+            this.connections = connections;
+        }
+
+        static List<ClientRecord> list(JSONArray a) {
+            List<ClientRecord> out = new ArrayList<>();
+            for (int i = 0; a != null && i < a.length(); i++) {
+                JSONObject o = a.optJSONObject(i);
+                if (o == null) continue;
+                long auth = 0;
+                String t = Json.str(o, "auth_time");
+                if (!t.isEmpty()) {
+                    try {
+                        auth = java.time.Instant.parse(t).toEpochMilli();
+                    } catch (Exception ignored) {
+                        // an unreadable time counts as unknown (0), the oldest there is
+                    }
+                }
+                JSONArray conns = Json.arr(o, "connections");
+                out.add(new ClientRecord(Json.str(o, "client_id"), Json.str(o, "description"),
+                        Json.str(o, "device_spec"), auth, conns == null ? 0 : conns.length()));
+            }
+            return out;
+        }
+    }
+
+    /** The clients registered on the key's network; the housekeeping decides what to remove. */
+    public List<ClientRecord> listClients(String apiKey) throws ProvisionException {
+        if (apiKey == null || apiKey.trim().isEmpty()) throw new ProvisionException("bad_key", "API key kosong");
+        try {
+            HttpResult r = get(API_BASE + "/network/clients", "Bearer " + apiKey.trim());
+            JSONObject o = parseQuiet(r.text);
+            if (r.status != 200 || o == null) {
+                throw new ProvisionException("clients_failed", "Gagal membaca daftar client (HTTP " + r.status + ")");
+            }
+            return ClientRecord.list(Json.arr(o, "clients"));
+        } catch (ProvisionException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new ProvisionException("network", "Tidak dapat menjangkau api.bringyour.com: " + safeMessage(e));
         }
     }
 
