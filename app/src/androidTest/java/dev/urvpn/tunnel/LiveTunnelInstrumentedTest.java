@@ -70,15 +70,17 @@ public class LiveTunnelInstrumentedTest {
         c.setDestination(destination("best_available", "", "", "", "", "", ""), "");
         final StringBuilder timeline = new StringBuilder();
 
-        String realIp = shellTrace(20, null);
+        String realIp = shellTrace(null, 0, "", "");
         Log.i(TAG, "phone's own address: " + realIp);
         String tunneledIp = "";
         String proxiedIp = "";
         int ok = 0;
         int drops = 0;
         try {
+            Log.i(TAG, "step: starting the VPN service");
             TunnelService.start(ctx);
             long t0 = System.currentTimeMillis();
+            Log.i(TAG, "step: starting the session");
             c.start();
             TunnelState s = waitFor(c, CONNECT_BUDGET_MS, timeline, t0);
             assertNotNull("not connected within " + CONNECT_BUDGET_MS / 1000 + "s. timeline: " + timeline
@@ -87,7 +89,8 @@ public class LiveTunnelInstrumentedTest {
                     + s.providersConnected + " dns=" + c.dnsSettingsJson());
 
             // 1. the device VPN: a request from the shell user's process must leave through the tunnel
-            tunneledIp = shellTrace(25, null);
+            Log.i(TAG, "step: probing through the device VPN");
+            tunneledIp = shellTrace(null, 0, "", "");
             Log.i(TAG, "shell through the device VPN: " + tunneledIp + " (exit " + s.exitIp + ")");
 
             // 2. the in-app window: the tunnel's steadiness
@@ -117,19 +120,24 @@ public class LiveTunnelInstrumentedTest {
 
             // 3. the hotspot proxy: report the emulator's own interface as a tethered downstream,
             //    then a request through the proxy with its credentials must use the tunnel
+            Log.i(TAG, "step: probing through the hotspot proxy");
             proxiedIp = throughHotspotProxy(c);
             Log.i(TAG, "shell through the hotspot proxy: " + proxiedIp);
         } finally {
+            Log.i(TAG, "step: stopping");
             try {
                 c.stop();
             } catch (Throwable ignored) {
                 // nothing to recover in a test
             }
+            Log.i(TAG, "step: session stopped; stopping the service");
             try {
-                ctx.stopService(new android.content.Intent(ctx, TunnelService.class));
+                ctx.startService(new android.content.Intent(ctx, TunnelService.class)
+                        .setAction(TunnelService.ACTION_STOP).setPackage(ctx.getPackageName()));
             } catch (Throwable ignored) {
                 // nothing to recover in a test
             }
+            Log.i(TAG, "step: service stop sent");
             // the plan allows few clients: the one this run provisioned must not outlive it
             try {
                 String id = keys.prefsFor(keys.list().get(0).id).clientId();
@@ -144,7 +152,7 @@ public class LiveTunnelInstrumentedTest {
         Log.i(TAG, "LIVE-SUMMARY " + summary);
         System.out.println("LIVE-SUMMARY " + summary);
 
-        assertFalse("the phone's address was not read before the tunnel (is curl on the emulator?)", realIp.isEmpty());
+        assertFalse("the shell probe could not read the phone's own address before the tunnel", realIp.isEmpty());
         assertFalse("the device VPN did not carry the shell's traffic: still " + tunneledIp + " (timeline: "
                 + timeline + ")", tunneledIp.isEmpty() || tunneledIp.equals(realIp));
         assertTrue("only " + ok + "/" + FETCHES + " fetches went through", ok >= (FETCHES * 4) / 5);
@@ -201,19 +209,26 @@ public class LiveTunnelInstrumentedTest {
             Log.i(TAG, "hotspot proxy never listened: " + c.state().hotspotProxyJson);
             return "";
         }
-        String proxy = "socks5h://" + android.net.Uri.encode(user) + ":" + android.net.Uri.encode(pass)
-                + "@" + endpoint.optString("host") + ":" + endpoint.optLong("socks_port");
         Log.i(TAG, "hotspot proxy endpoint on " + endpoint.optString("interface") + " " + endpoint.optString("host")
                 + " http=" + endpoint.optLong("http_port") + " socks=" + endpoint.optLong("socks_port"));
-        return shellTrace(25, proxy);
+        return shellTrace(endpoint.optString("host"), (int) endpoint.optLong("http_port"), user, pass);
     }
 
-    /** The trace's address as the shell user sees it, through the proxy when one is given; "" when it cannot fetch. */
-    private static String shellTrace(int maxTimeSeconds, String proxy) {
-        String extra = proxy == null ? "" : " --proxy '" + proxy + "'";
-        String out = shell("curl -s --max-time " + maxTimeSeconds + extra + " " + TRACE);
-        if (field(out, "ip=").isEmpty()) out = shell("wget -qO- -T " + maxTimeSeconds + " " + TRACE);
-        return field(out, "ip=");
+    /**
+     * Fetches the trace as the shell user, through the HTTP proxy when one is given, by
+     * running {@link ShellProbe} under app_process with this test package's apk on the class
+     * path. Returns the address the probe saw; "" when it could not fetch.
+     */
+    private static String shellTrace(String host, int port, String user, String pass) {
+        String apk = InstrumentationRegistry.getInstrumentation().getContext().getApplicationInfo().sourceDir;
+        String cmd = "CLASSPATH=" + apk + " app_process /system/bin dev.urvpn.tunnel.ShellProbe " + TRACE;
+        if (host != null) {
+            cmd += " " + host + " " + port + " " + user + " " + pass;
+        }
+        String out = shell(cmd);
+        String ip = field(out, "ip=");
+        if (ip.isEmpty()) Log.i(TAG, "probe output: " + out.replace('\n', ' ').substring(0, Math.min(300, out.length())));
+        return ip;
     }
 
     /** Runs a command as the shell user and returns its output; "" when it fails. */

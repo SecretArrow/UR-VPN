@@ -42,8 +42,8 @@ jobs:
             adb wait-for-device shell 'until [ -n "$(getprop sys.boot_completed)" ]; do sleep 2; done'
             ./gradlew installDebug installDebugAndroidTest --no-daemon
             adb shell cmd appops set dev.urvpn.tunnel.debug android:activate_vpn allow
-            adb shell 'which curl; which wget; echo tools-checked'
-            bash -c './gradlew connectedDebugAndroidTest --no-daemon -Pandroid.testInstrumentationRunnerArguments.class=dev.urvpn.tunnel.LiveTunnelInstrumentedTest "-Pandroid.testInstrumentationRunnerArguments.UR_LIVE_KEY=$UR_LIVE_KEY" > /tmp/urvpn-live-gradle.txt 2>&1; RC=$?; tail -40 /tmp/urvpn-live-gradle.txt; echo "gradle exit: $RC"; adb exec-out logcat -d -v time > /tmp/urvpn-live-logcat.txt 2>&1; grep -h "LiveTunnel" /tmp/urvpn-live-logcat.txt | tail -80; adb exec-out run-as dev.urvpn.tunnel.debug tar -cf - no_backup/embed/logs > /tmp/urvpn-sdklogs.tar 2>/dev/null; exit $RC'
+            adb logcat -v time > /tmp/urvpn-live-logcat.txt 2>&1 &
+            bash -c 'timeout 420 ./gradlew connectedDebugAndroidTest --no-daemon -Pandroid.testInstrumentationRunnerArguments.class=dev.urvpn.tunnel.LiveTunnelInstrumentedTest "-Pandroid.testInstrumentationRunnerArguments.UR_LIVE_KEY=$UR_LIVE_KEY" > /tmp/urvpn-live-gradle.txt 2>&1; RC=$?; tail -40 /tmp/urvpn-live-gradle.txt; echo "gradle exit: $RC"; grep -h "LiveTunnel" /tmp/urvpn-live-logcat.txt | tail -80; adb exec-out run-as dev.urvpn.tunnel.debug tar -cf - no_backup/embed/logs > /tmp/urvpn-sdklogs.tar 2>/dev/null; exit $RC'
       - name: Upload the live log
         if: always()
         uses: actions/upload-artifact@v4
