@@ -684,6 +684,11 @@ final class TunnelSession {
         call(() -> device.setRouteLocal(on)); // the transparent tether path follows the switch
     }
 
+    /** The phone's network changed: let the SDK re-evaluate its routes right away. */
+    void networkChanged() {
+        call(() -> device.networkChanged());
+    }
+
     /** Reports the current tether interfaces (the service re-reports them as they change). */
     void updateHotspotInterfaces(HotspotInterfaceList interfaces) {
         HotspotProxy p = hotspotProxy;

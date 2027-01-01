@@ -81,6 +81,10 @@ public final class TunnelController {
     private boolean lastHadProviders;
     private int lastHotspotDeviceCount = -1;
     private long lostProvidersSince;
+    /** The avoid-used-IP policy applies to the first exit of a run, never to a reconnect:
+     *  a reconnect lands on the very IP the run just recorded, and switching exits on every
+     *  blip is what made the tunnel look unstable. */
+    private volatile boolean exitPolicySpent;
     private long lastAutoSwitchAt;
     private volatile boolean walkRunning;
     private String lastPublished = "";
@@ -200,6 +204,7 @@ public final class TunnelController {
             b.exitIpCheckedAt = 0;
             lostProvidersSince = 0;
             lastAutoSwitchAt = 0;
+            exitPolicySpent = false; // a new place is a new decision
             publish(b.build());
             applyDestination(b.destinationJson, providerId, generation.get());
         });
@@ -215,6 +220,7 @@ public final class TunnelController {
             }
             Set<String> tried = new HashSet<>();
             if (!s.pinnedProviderId.isEmpty()) tried.add(s.pinnedProviderId);
+            exitPolicySpent = false; // the user asked for a new exit: the policy may run again
             TunnelState.Builder b = base();
             b.status = TunnelState.Status.CONNECTING;
             b.message = "Mencari IP exit baru…";
@@ -292,6 +298,19 @@ public final class TunnelController {
             TunnelSession ses = session;
             if (ses != null) ses.setHotspotProxyEnabled(on);
             publish(base().build());
+        });
+    }
+
+    /**
+     * The phone's own network changed (wi-fi to mobile, a new access point, a link back up):
+     * the SDK re-evaluates its routes at once instead of waiting for a timeout, and the
+     * dead-exit dwell starts over — the same exit deserves a fair chance on the new link.
+     */
+    public void networkChanged() {
+        worker.post(() -> {
+            lostProvidersSince = 0;
+            TunnelSession ses = session;
+            if (ses != null) ses.networkChanged();
         });
     }
 
@@ -564,6 +583,7 @@ public final class TunnelController {
                 } catch (SdkException ignored) {}
             }
             rotateAttempts = 0;
+            exitPolicySpent = false;
             connectingSince = System.currentTimeMillis();
             b = base();
             b.status = TunnelState.Status.CONNECTING;
@@ -1006,7 +1026,9 @@ public final class TunnelController {
             b.exitIpCheckedAt = System.currentTimeMillis();
             boolean used = history.isUsed(ip, prefs.historyDays());
             b.exitIpFresh = !used;
-            if (used && prefs.avoidUsedIp()) {
+            boolean policyOpen = !exitPolicySpent;
+            exitPolicySpent = true; // decided once per run: fresh, walked, or kept on a reconnect
+            if (used && prefs.avoidUsedIp() && policyOpen) {
                 b.message = "IP exit sudah pernah dipakai, mencari IP lain…";
                 publish(b.build());
                 final String currentPin = b.pinnedProviderId;

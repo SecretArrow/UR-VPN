@@ -32,9 +32,20 @@ final class VpnTunBridge {
     private volatile FileInputStream tunIn;
     private volatile FileOutputStream tunOut;
     private Thread reader;
+    private Thread sender;
+    private Thread writer;
     private volatile boolean stopped;
+    /** Packets waiting for the SDK and for the TUN: bounded, newest dropped when full, so a
+     *  slow side can never block the other one's thread. */
+    private static final int QUEUE_PACKETS = 2048;
+    private final java.util.concurrent.ArrayBlockingQueue<byte[]> toSdk =
+            new java.util.concurrent.ArrayBlockingQueue<>(QUEUE_PACKETS);
+    private final java.util.concurrent.ArrayBlockingQueue<byte[]> toTun =
+            new java.util.concurrent.ArrayBlockingQueue<>(QUEUE_PACKETS);
+    private volatile long droppedToSdk;
+    private volatile long droppedToTun;
 
-    private TunnelSession session;
+    private volatile TunnelSession session;
     private Sub receiveSub;
     private VpnTunConfig installed;
 
@@ -53,8 +64,17 @@ final class VpnTunBridge {
         if (stopped) throw new IOException("vpn_bridge_closed");
         establish(config);
         reader = new Thread(this::readLoop, "ur-vpn-tun-read");
-        reader.setDaemon(true);
-        reader.start();
+        sender = new Thread(this::sendLoop, "ur-vpn-tun-send");
+        writer = new Thread(this::writeLoop, "ur-vpn-tun-write");
+        for (Thread t : new Thread[]{reader, sender, writer}) {
+            t.setDaemon(true);
+            t.start();
+        }
+    }
+
+    /** Packets dropped because a queue was full (a sign of a side falling behind, never a stall). */
+    long droppedPackets() {
+        return droppedToSdk + droppedToTun;
     }
 
     /**
@@ -72,7 +92,12 @@ final class VpnTunBridge {
         if (stopped) return;
         stopped = true;
         switchSession(null);
+        toSdk.clear();
+        toTun.clear();
         closeStreams();
+        for (Thread t : new Thread[]{reader, sender, writer}) {
+            if (t != null) t.interrupt();
+        }
     }
 
     /** The tether subnets of the moment; reported by the service as the tethering changes. */
@@ -192,7 +217,7 @@ final class VpnTunBridge {
         pfd = null;
     }
 
-    /** One TUN packet in from the phone's apps, into the SDK. */
+    /** One TUN packet in from the phone's apps, handed to the sender's queue. */
     private void readLoop() {
         byte[] buf = new byte[64 * 1024];
         while (!stopped) {
@@ -207,28 +232,58 @@ final class VpnTunBridge {
                     if (!stopped) sleepQuietly(50);
                     continue;
                 }
-                TunnelSession s = session;
-                if (s != null) s.sendPacket(buf, n);
+                byte[] packet = new byte[n];
+                System.arraycopy(buf, 0, packet, 0, n);
+                if (!toSdk.offer(packet)) droppedToSdk++;
             } catch (IOException e) {
                 if (!stopped) sleepQuietly(100);
             }
         }
     }
 
-    /** One packet back from the SDK, into the TUN. Called inline on an SDK thread. */
+    /** The sender: the phone's packets, into the SDK, off the reader's thread. */
+    private void sendLoop() {
+        while (!stopped) {
+            byte[] packet;
+            try {
+                packet = toSdk.take();
+            } catch (InterruptedException e) {
+                continue;
+            }
+            if (stopped) return;
+            TunnelSession s = session;
+            if (s != null) s.sendPacket(packet, packet.length);
+        }
+    }
+
+    /** One packet back from the SDK, into the TUN's queue. Called inline on an SDK thread. */
     private final ReceivePacket receiveListener = new ReceivePacket() {
         @Override
         public void receivePacket(long ipVersion, long ipProtocol, byte[] packet) {
             if (stopped || packet == null || packet.length == 0) return;
+            if (!toTun.offer(packet)) droppedToTun++;
+        }
+    };
+
+    /** The writer: the SDK's packets, into the TUN, off the SDK's thread. */
+    private void writeLoop() {
+        while (!stopped) {
+            byte[] packet;
+            try {
+                packet = toTun.take();
+            } catch (InterruptedException e) {
+                continue;
+            }
+            if (stopped) return;
             FileOutputStream out = tunOut;
-            if (out == null) return;
+            if (out == null) continue;
             try {
                 out.write(packet); // one write = one packet on the TUN fd
             } catch (Throwable ignored) {
-                // a lost return packet retransmits at the flow level
+                // the interface is changing or gone; the next establish brings a new stream
             }
         }
-    };
+    }
 
     private static void sleepQuietly(long ms) {
         try {

@@ -1,0 +1,68 @@
+name: Live tunnel
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'app/**'
+      - '.github/workflows/live.yml'
+
+concurrency:
+  group: live-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  live:
+    name: Live session (emulator)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+      - name: Enable KVM group perms
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Run the live tunnel test
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          # the live API key lives only in this environment; the test never logs it
+          UR_LIVE_KEY: ${{ secrets.UR_LIVE_KEY }}
+        with:
+          api-level: 30
+          arch: x86_64
+          force-emulator-run: true
+          script: |
+            adb wait-for-device shell 'until [ -n "$(getprop sys.boot_completed)" ]; do sleep 2; done'
+            ./gradlew installDebug installDebugAndroidTest --no-daemon
+            set +e
+            ./gradlew connectedDebugAndroidTest --no-daemon \
+              -Pandroid.testInstrumentationRunnerArguments.class=dev.urvpn.tunnel.LiveTunnelInstrumentedTest \
+              "-Pandroid.testInstrumentationRunnerArguments.UR_LIVE_KEY=$UR_LIVE_KEY"
+            RC=$?
+            set -e
+            adb exec-out logcat -d -v time > /tmp/urvpn-live-logcat.txt 2>&1 || true
+            grep -h "LIVE-SUMMARY" /tmp/urvpn-live-logcat.txt || echo "no LIVE-SUMMARY line"
+            echo "gradle exit: $RC"
+            exit $RC
+      - name: Upload the live log
+        if: always()
+        uses: actions/upload-artifact@v4
+        continue-on-error: true
+        with:
+          name: live-tunnel-log
+          path: /tmp/urvpn-live-logcat.txt
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        if: always()
+        continue-on-error: true
+        with:
+          name: live-tunnel-results
+          path: app/build/reports/androidTests/connected/
+          retention-days: 7

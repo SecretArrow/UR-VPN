@@ -79,6 +79,7 @@ public final class TunnelService extends VpnService {
     /** The interfaces the platform's tether broadcast named; merged into the SDK report. */
     private final Set<String> platformTethered = new HashSet<>();
     private BroadcastReceiver tetherReceiver;
+    private android.net.ConnectivityManager.NetworkCallback networkCallback;
     private boolean reportingTether;
 
     @Override
@@ -98,6 +99,44 @@ public final class TunnelService extends VpnService {
         controller.setVpnHost(vpnHost);
         watching = true;
         startTetherReporting();
+        startNetworkWatching();
+    }
+
+    /**
+     * The phone's default network came, went or changed its links: tell the SDK at once, so a
+     * wi-fi-to-mobile handover re-routes immediately instead of timing out, and the dead-exit
+     * dwell restarts on the new link.
+     */
+    private void startNetworkWatching() {
+        try {
+            android.net.ConnectivityManager cm =
+                    (android.net.ConnectivityManager) getSystemService(android.content.Context.CONNECTIVITY_SERVICE);
+            if (cm == null || networkCallback != null) return;
+            networkCallback = new android.net.ConnectivityManager.NetworkCallback() {
+                @Override public void onAvailable(android.net.Network network) {
+                    if (controller != null) controller.networkChanged();
+                }
+                @Override public void onLost(android.net.Network network) {
+                    if (controller != null) controller.networkChanged();
+                }
+                @Override public void onLinkPropertiesChanged(android.net.Network network, android.net.LinkProperties linkProperties) {
+                    if (controller != null) controller.networkChanged();
+                }
+            };
+            cm.registerDefaultNetworkCallback(networkCallback);
+        } catch (Throwable ignored) {
+            // the SDK's own network handling still runs
+        }
+    }
+
+    private void stopNetworkWatching() {
+        if (networkCallback == null) return;
+        try {
+            android.net.ConnectivityManager cm =
+                    (android.net.ConnectivityManager) getSystemService(android.content.Context.CONNECTIVITY_SERVICE);
+            if (cm != null) cm.unregisterNetworkCallback(networkCallback);
+        } catch (Throwable ignored) {}
+        networkCallback = null;
     }
 
     // ------------------------------------------------------------------ tether interfaces
@@ -260,6 +299,7 @@ public final class TunnelService extends VpnService {
 
     @Override
     public void onDestroy() {
+        stopNetworkWatching();
         stopTetherReporting();
         if (watching && controller != null) {
             controller.removeListener(listener);
