@@ -110,7 +110,8 @@ public class RootTetherInstrumentedTest {
             String rules = shell("iptables -t nat -S POSTROUTING") + "\n" + shell("ip rule show");
             android.util.Log.i(TAG, "rules in place: " + rules.replace('\n', ' '));
             assertTrue("the rules are not in place: " + rules.replace('\n', ' '),
-                    rules.contains(SUBNET) && rules.contains("to:" + tun.getString("address")));
+                    rules.contains(SUBNET) && rules.contains("--to-source " + appliedAddress)
+                            && rules.contains("from " + SUBNET + " lookup " + RootTetherPlan.TABLE));
 
             // the tethered client's request: leaving from the downstream's own address
             tunneledIp = shellTrace(IFACE_ADDR);

@@ -95,9 +95,13 @@ public class LiveTunnelInstrumentedTest {
             Log.i(TAG, "connected in " + (System.currentTimeMillis() - t0) / 1000 + "s, providers="
                     + s.providersConnected + " dns=" + c.dnsSettingsJson());
 
-            // 1. the device VPN: a request from the shell user's process must leave through the tunnel
+            // 1. the device VPN: a request from the shell user's process must leave through the
+            //    tunnel; a provider still warming up can time the first probe out, so it retries
             Log.i(TAG, "step: probing through the device VPN");
-            tunneledIp = shellTrace(ctx, null, 0, "", "");
+            for (int i = 0; i < 3 && tunneledIp.isEmpty(); i++) {
+                if (i > 0) Thread.sleep(3_000);
+                tunneledIp = shellTrace(ctx, null, 0, "", "");
+            }
             Log.i(TAG, "shell through the device VPN: " + tunneledIp + " (exit " + s.exitIp + ")");
 
             // 2. the in-app window: the tunnel's steadiness

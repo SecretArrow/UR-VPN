@@ -23,7 +23,7 @@ jobs:
           java-version: '17'
           cache: gradle
       - name: Unit tests and lint
-        run: ./gradlew testDebugUnitTest lintDebug --stacktrace --no-daemon
+        run: ./gradlew testPhoneDebugUnitTest testRootedDebugUnitTest lintPhoneDebug lintRootedDebug --stacktrace --no-daemon
       # Reports only: the account's artifact storage quota may be full, so uploads are best-effort.
       - name: Publish unit test report
         uses: actions/upload-artifact@v4
@@ -31,7 +31,7 @@ jobs:
         continue-on-error: true
         with:
           name: unit-test-results
-          path: app/build/reports/tests/testDebugUnitTest/
+          path: app/build/reports/tests/
           retention-days: 3
       - name: Publish lint report
         uses: actions/upload-artifact@v4
