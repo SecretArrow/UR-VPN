@@ -18,6 +18,7 @@ import org.junit.Assume;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
+import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.net.Inet4Address;
@@ -70,7 +71,7 @@ public class LiveTunnelInstrumentedTest {
         c.setDestination(destination("best_available", "", "", "", "", "", ""), "");
         final StringBuilder timeline = new StringBuilder();
 
-        String realIp = shellTrace(null, 0, "", "");
+        String realIp = shellTrace(ctx, null, 0, "", "");
         Log.i(TAG, "phone's own address: " + realIp);
         String tunneledIp = "";
         String proxiedIp = "";
@@ -90,7 +91,7 @@ public class LiveTunnelInstrumentedTest {
 
             // 1. the device VPN: a request from the shell user's process must leave through the tunnel
             Log.i(TAG, "step: probing through the device VPN");
-            tunneledIp = shellTrace(null, 0, "", "");
+            tunneledIp = shellTrace(ctx, null, 0, "", "");
             Log.i(TAG, "shell through the device VPN: " + tunneledIp + " (exit " + s.exitIp + ")");
 
             // 2. the in-app window: the tunnel's steadiness
@@ -121,7 +122,7 @@ public class LiveTunnelInstrumentedTest {
             // 3. the hotspot proxy: report the emulator's own interface as a tethered downstream,
             //    then a request through the proxy with its credentials must use the tunnel
             Log.i(TAG, "step: probing through the hotspot proxy");
-            proxiedIp = throughHotspotProxy(c);
+            proxiedIp = throughHotspotProxy(ctx, c);
             Log.i(TAG, "shell through the hotspot proxy: " + proxiedIp);
         } finally {
             Log.i(TAG, "step: stopping");
@@ -162,7 +163,7 @@ public class LiveTunnelInstrumentedTest {
     }
 
     /** Reports the emulator's own interface as a tethered downstream and fetches the trace through the proxy. */
-    private static String throughHotspotProxy(TunnelController c) throws Exception {
+    private static String throughHotspotProxy(Context ctx, TunnelController c) throws Exception {
         NetworkInterface tethered = null;
         String address = null;
         Enumeration<NetworkInterface> ifaces = NetworkInterface.getNetworkInterfaces();
@@ -211,28 +212,47 @@ public class LiveTunnelInstrumentedTest {
         }
         Log.i(TAG, "hotspot proxy endpoint on " + endpoint.optString("interface") + " " + endpoint.optString("host")
                 + " http=" + endpoint.optLong("http_port") + " socks=" + endpoint.optLong("socks_port"));
-        return shellTrace(endpoint.optString("host"), (int) endpoint.optLong("http_port"), user, pass);
+        return shellTrace(ctx, endpoint.optString("host"), (int) endpoint.optLong("http_port"), user, pass);
     }
 
     /**
      * Fetches the trace as the shell user, through the HTTP proxy when one is given, by
      * running {@link ShellProbe} under app_process with this test package's apk on the class
-     * path. Returns the address the probe saw; "" when it could not fetch.
+     * path. UiAutomation's shell command is no shell (it runs the words as they come), so the
+     * environment and the class path live in a tiny script the test writes next to its files
+     * and runs with sh. Returns the address the probe saw; "" when it could not fetch.
      */
-    private static String shellTrace(String host, int port, String user, String pass) {
+    private static String shellTrace(Context ctx, String host, int port, String user, String pass) throws IOException {
+        File dir = ctx.getExternalFilesDir(null);
+        if (dir == null) return "";
         String apk = InstrumentationRegistry.getInstrumentation().getContext().getApplicationInfo().sourceDir;
-        String cmd = "CLASSPATH=" + apk + " app_process /system/bin dev.urvpn.tunnel.ShellProbe " + TRACE;
-        if (host != null) {
-            cmd += " " + host + " " + port + " " + user + " " + pass;
+        File script = new File(dir, "probe.sh");
+        try (java.io.FileWriter w = new java.io.FileWriter(script)) {
+            w.write("#!/system/bin/sh\nCLASSPATH=" + apk + " exec app_process /system/bin dev.urvpn.tunnel.ShellProbe \"$@\"\n");
         }
+        String cmd = "sh " + script.getAbsolutePath() + " " + TRACE;
+        if (host != null) cmd += " " + host + " " + port + " " + user + " " + pass;
         String out = shell(cmd);
         String ip = field(out, "ip=");
-        if (ip.isEmpty()) Log.i(TAG, "probe output: " + out.replace('\n', ' ').substring(0, Math.min(300, out.length())));
+        if (ip.isEmpty()) Log.i(TAG, "probe output: " + out.replace('\n', ' '));
         return ip;
     }
 
-    /** Runs a command as the shell user and returns its output; "" when it fails. */
-    private static String shell(String command) {
+    /** Runs a command as the shell user and returns its output; "" when it fails or takes too long. */
+    private static String shell(final String command) {
+        java.util.concurrent.FutureTask<String> task = new java.util.concurrent.FutureTask<>(() -> shellRaw(command));
+        Thread runner = new Thread(task, "ur-live-shell");
+        runner.setDaemon(true);
+        runner.start();
+        try {
+            return task.get(75, java.util.concurrent.TimeUnit.SECONDS);
+        } catch (Throwable t) {
+            Log.i(TAG, "shell command gave up: " + t);
+            return "";
+        }
+    }
+
+    private static String shellRaw(String command) {
         ParcelFileDescriptor pfd = null;
         try {
             pfd = InstrumentationRegistry.getInstrumentation().getUiAutomation().executeShellCommand(command);
