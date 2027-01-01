@@ -46,8 +46,13 @@ public class VpnInstrumentedTest {
 
     @Test public void vpnServiceEstablishesTunInterface() throws InterruptedException {
         Context ctx = InstrumentationRegistry.getInstrumentation().getTargetContext();
-        Assume.assumeTrue("VPN consent appop not granted on this emulator",
-                VpnService.prepare(ctx) == null);
+        if (VpnService.prepare(ctx) != null) {
+            // the emulator runner reinstalls the packages right before the test, which resets
+            // the platform's VPN consent: grant it again here, as the shell user
+            InstrumentationRegistry.getInstrumentation().getUiAutomation().executeShellCommand(
+                    "cmd appops set " + ctx.getPackageName() + " android:activate_vpn allow").close();
+        }
+        assertTrue("VPN consent could not be granted on this emulator", VpnService.prepare(ctx) == null);
         ActivityScenario.launch(MainActivity.class); // foreground, as a user connecting would be
         TunnelController c = TunnelController.get(ctx);
         boolean previous = c.prefs().deviceVpn();

@@ -71,6 +71,12 @@ public class LiveTunnelInstrumentedTest {
         c.setDestination(destination("best_available", "", "", "", "", "", ""), "");
         final StringBuilder timeline = new StringBuilder();
 
+        // the emulator runner reinstalls the packages right before the test, which resets the
+        // platform's VPN consent: grant it again here, as the shell user
+        Log.i(TAG, "consent before: " + (android.net.VpnService.prepare(ctx) == null));
+        shell("cmd appops set " + ctx.getPackageName() + " android:activate_vpn allow");
+        Log.i(TAG, "consent after: " + (android.net.VpnService.prepare(ctx) == null));
+
         String realIp = shellTrace(ctx, null, 0, "", "");
         Log.i(TAG, "phone's own address: " + realIp);
         String tunneledIp = "";
@@ -133,8 +139,7 @@ public class LiveTunnelInstrumentedTest {
             }
             Log.i(TAG, "step: session stopped; stopping the service");
             try {
-                ctx.startService(new android.content.Intent(ctx, TunnelService.class)
-                        .setAction(TunnelService.ACTION_STOP).setPackage(ctx.getPackageName()));
+                TunnelService.stop(ctx);
             } catch (Throwable ignored) {
                 // nothing to recover in a test
             }
@@ -228,11 +233,14 @@ public class LiveTunnelInstrumentedTest {
         String apk = InstrumentationRegistry.getInstrumentation().getContext().getApplicationInfo().sourceDir;
         File script = new File(dir, "probe.sh");
         try (java.io.FileWriter w = new java.io.FileWriter(script)) {
-            w.write("#!/system/bin/sh\nCLASSPATH=" + apk + " exec app_process /system/bin dev.urvpn.tunnel.ShellProbe \"$@\"\n");
+            w.write("#!/system/bin/sh\necho probe-start\nCLASSPATH=" + apk + " exec app_process /system/bin dev.urvpn.tunnel.ShellProbe \"$@\" 2>&1\n");
         }
         String cmd = "sh " + script.getAbsolutePath() + " " + TRACE;
         if (host != null) cmd += " " + host + " " + port + " " + user + " " + pass;
         String out = shell(cmd);
+        if (out.trim().isEmpty()) {
+            out = "no output; dir: " + shell("ls -l " + script.getParentFile().getAbsolutePath()).replace('\n', ' ');
+        }
         String ip = field(out, "ip=");
         if (ip.isEmpty()) Log.i(TAG, "probe output: " + out.replace('\n', ' '));
         return ip;
