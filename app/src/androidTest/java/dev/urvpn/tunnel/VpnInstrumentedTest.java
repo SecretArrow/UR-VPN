@@ -49,8 +49,13 @@ public class VpnInstrumentedTest {
         if (VpnService.prepare(ctx) != null) {
             // the emulator runner reinstalls the packages right before the test, which resets
             // the platform's VPN consent: grant it again here, as the shell user
-            InstrumentationRegistry.getInstrumentation().getUiAutomation().executeShellCommand(
-                    "cmd appops set " + ctx.getPackageName() + " android:activate_vpn allow").close();
+            try (android.os.ParcelFileDescriptor pfd = InstrumentationRegistry.getInstrumentation()
+                    .getUiAutomation().executeShellCommand(
+                            "cmd appops set " + ctx.getPackageName() + " android:activate_vpn allow")) {
+                // the command has no output; closing waits for it to finish
+            } catch (Exception ignored) {
+                // the assertion below says what happened
+            }
         }
         assertTrue("VPN consent could not be granted on this emulator", VpnService.prepare(ctx) == null);
         ActivityScenario.launch(MainActivity.class); // foreground, as a user connecting would be
