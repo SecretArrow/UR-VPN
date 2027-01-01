@@ -220,7 +220,7 @@ public class LiveTunnelInstrumentedTest {
     }
 
     /** Waits for the proxy to listen; the status object and its first endpoint, or null. */
-    private static JSONObject[] listeningProxy(TunnelController c, int seconds) throws InterruptedException {
+    private static JSONObject[] listeningProxy(TunnelController c, int seconds) throws Exception {
         for (int i = 0; i < seconds; i++) {
             Thread.sleep(1_000);
             String json = c.state().hotspotProxyJson;
