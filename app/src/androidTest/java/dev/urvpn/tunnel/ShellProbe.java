@@ -31,8 +31,15 @@ public final class ShellProbe {
 
     public static void main(String[] args) {
         try {
+            if (args.length >= 2 && "--bind".equals(args[0])) {
+                // the root-tethering probe: the request leaves from the tether interface's own
+                // address, exactly the packets a tethered client's arrive as
+                System.out.print(bound(args[1], new URL(args[2])));
+                System.out.flush();
+                return;
+            }
             if (args.length < 1) {
-                System.out.println("usage: url [proxyHost proxyPort user password]");
+                System.out.println("usage: [--bind address] url [proxyHost proxyPort user password]");
                 return;
             }
             URL url = new URL(args[0]);
@@ -47,6 +54,47 @@ public final class ShellProbe {
         } catch (Throwable t) {
             System.out.println("PROBE-ERROR " + t);
         }
+    }
+
+    /** A fetch whose socket is bound to the given local address, TLS-wrapped for https. */
+    private static String bound(String bind, URL url) throws IOException {
+        String host = url.getHost();
+        boolean tls = "https".equals(url.getProtocol());
+        int port = url.getPort() < 0 ? (tls ? 443 : 80) : url.getPort();
+        Socket socket = new Socket();
+        socket.bind(new InetSocketAddress(bind, 0));
+        socket.connect(new InetSocketAddress(host, port), 15_000);
+        socket.setSoTimeout(20_000);
+        OutputStream out;
+        InputStream in;
+        if (tls) {
+            SSLSocket s = (SSLSocket) ((SSLSocketFactory) SSLSocketFactory.getDefault())
+                    .createSocket(socket, host, port, true);
+            s.setSoTimeout(20_000);
+            s.startHandshake();
+            out = s.getOutputStream();
+            in = s.getInputStream();
+        } else {
+            out = socket.getOutputStream();
+            in = socket.getInputStream();
+        }
+        out.write(("GET " + (url.getPath().isEmpty() ? "/" : url.getPath())
+                + (url.getQuery() == null ? "" : "?" + url.getQuery()) + " HTTP/1.1\r\n"
+                + "Host: " + host + "\r\n"
+                + "User-Agent: UrVpnProbe/1.0\r\n"
+                + "Accept: */*\r\n"
+                + "Connection: close\r\n"
+                + "\r\n").getBytes(StandardCharsets.ISO_8859_1));
+        out.flush();
+        String head = headers(in);
+        String first = head.isEmpty() ? "" : head.split("\r\n")[0];
+        int code = -1;
+        try {
+            code = Integer.parseInt(first.split(" ")[1]);
+        } catch (Throwable ignored) {
+            // reported as the status line below
+        }
+        return "HTTP " + code + "\n" + read(in, 64 * 1024);
     }
 
     private static String direct(URL url) throws IOException {

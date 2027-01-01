@@ -38,12 +38,12 @@ jobs:
           script: |
             adb wait-for-device shell 'until [ -n "$(getprop sys.boot_completed)" ]; do sleep 2; done'
             # install first: the VPN-consent appop can only be granted to an installed package
-            ./gradlew installDebug installDebugAndroidTest --no-daemon
+            ./gradlew installPhoneDebug installPhoneDebugAndroidTest --no-daemon
             # pre-grant the platform's VPN consent (the appop behind VpnService.prepare) so the
             # VpnService tests can establish a TUN without the consent dialog
             adb shell cmd appops set dev.urvpn.tunnel.debug android:activate_vpn allow
             adb shell appops get dev.urvpn.tunnel.debug
-            bash -c './gradlew connectedDebugAndroidTest --stacktrace --no-daemon; RC=$?; adb shell dumpsys activity services dev.urvpn.tunnel.debug > /tmp/urvpn-dumpsys.txt 2>&1; adb exec-out logcat -d -v time > /tmp/urvpn-logcat.txt 2>&1; echo "gradle exit: $RC"; exit $RC'
+            bash -c './gradlew connectedPhoneDebugAndroidTest --stacktrace --no-daemon; RC=$?; adb shell dumpsys activity services dev.urvpn.tunnel.debug > /tmp/urvpn-dumpsys.txt 2>&1; adb exec-out logcat -d -v time > /tmp/urvpn-logcat.txt 2>&1; echo "gradle exit: $RC"; exit $RC'
       - name: Upload VPN diagnostics
         if: always()
         uses: actions/upload-artifact@v4

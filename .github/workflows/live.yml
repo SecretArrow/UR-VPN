@@ -40,10 +40,15 @@ jobs:
           force-emulator-run: true
           script: |
             adb wait-for-device shell 'until [ -n "$(getprop sys.boot_completed)" ]; do sleep 2; done'
-            ./gradlew installDebug installDebugAndroidTest --no-daemon
+            # the root-tethering test needs a root shell: restart adbd as root. The emulator
+            # has no Magisk, so the test drives the root leg's own commands that way
+            adb root
+            adb wait-for-device shell 'until [ -n "$(getprop sys.boot_completed)" ]; do sleep 2; done'
+            adb shell 'id -u'
+            ./gradlew installPhoneDebug installPhoneDebugAndroidTest --no-daemon
             adb shell cmd appops set dev.urvpn.tunnel.debug android:activate_vpn allow
             adb logcat -v time > /tmp/urvpn-live-logcat.txt 2>&1 &
-            bash -c 'timeout 420 ./gradlew connectedDebugAndroidTest --no-daemon -Pandroid.testInstrumentationRunnerArguments.class=dev.urvpn.tunnel.LiveTunnelInstrumentedTest "-Pandroid.testInstrumentationRunnerArguments.UR_LIVE_KEY=$UR_LIVE_KEY" > /tmp/urvpn-live-gradle.txt 2>&1; RC=$?; tail -40 /tmp/urvpn-live-gradle.txt; echo "gradle exit: $RC"; grep -h "LiveTunnel" /tmp/urvpn-live-logcat.txt | tail -80; adb exec-out run-as dev.urvpn.tunnel.debug tar -cf - no_backup/embed/logs > /tmp/urvpn-sdklogs.tar 2>/dev/null; exit $RC'
+            bash -c 'timeout 560 ./gradlew connectedPhoneDebugAndroidTest --no-daemon -Pandroid.testInstrumentationRunnerArguments.class=dev.urvpn.tunnel.LiveTunnelInstrumentedTest,dev.urvpn.tunnel.RootTetherInstrumentedTest "-Pandroid.testInstrumentationRunnerArguments.UR_LIVE_KEY=$UR_LIVE_KEY" > /tmp/urvpn-live-gradle.txt 2>&1; RC=$?; tail -40 /tmp/urvpn-live-gradle.txt; echo "gradle exit: $RC"; grep -hE "LiveTunnel|RootTether" /tmp/urvpn-live-logcat.txt | tail -120; adb exec-out run-as dev.urvpn.tunnel.debug tar -cf - no_backup/embed/logs > /tmp/urvpn-sdklogs.tar 2>/dev/null; exit $RC'
       - name: Upload the live log
         if: always()
         uses: actions/upload-artifact@v4

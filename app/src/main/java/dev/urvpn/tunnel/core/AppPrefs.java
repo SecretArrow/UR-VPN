@@ -62,6 +62,14 @@ public final class AppPrefs {
     public boolean hotspotProxy() { return p.getBoolean("hotspot_proxy", false); }
     public void hotspotProxy(boolean v) { p.edit().putBoolean("hotspot_proxy", v).apply(); }
 
+    /** Root tethering: the rooted build answers true until the user says otherwise. */
+    public boolean rootTethering(boolean def) { return p.getBoolean("root_tethering", def); }
+    public void rootTethering(boolean v) { p.edit().putBoolean("root_tethering", v).apply(); }
+
+    /** What the root tethering leg last came to; RootTether's STATUS_ constants. */
+    public int rootTetherStatus() { return p.getInt("root_tether_status", 0); }
+    public void rootTetherStatus(int v) { p.edit().putInt("root_tether_status", v).apply(); }
+
     /** The Locations screen's sort and filter, as the user last chose them. */
     public int locationsSort() { return p.getInt("locations_sort", 0); }
     public void locationsSort(int v) { p.edit().putInt("locations_sort", v).apply(); }

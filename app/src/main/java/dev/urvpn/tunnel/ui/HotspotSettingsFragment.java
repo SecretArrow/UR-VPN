@@ -20,6 +20,7 @@ import com.google.android.material.materialswitch.MaterialSwitch;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import dev.urvpn.tunnel.BuildConfig;
 import dev.urvpn.tunnel.R;
 import dev.urvpn.tunnel.core.TunnelController;
 import dev.urvpn.tunnel.core.TunnelState;
@@ -32,6 +33,7 @@ public final class HotspotSettingsFragment extends Fragment {
     private TunnelController controller;
     private View hotspotProxyBody;
     private TextView hotspotProxyStatus;
+    private TextView rootTetherStatus;
     private LinearLayout hotspotProxyEndpoints;
     private TextView hotspotProxyDetails;
     private TextView hotspotProxyDevicesTitle;
@@ -40,7 +42,10 @@ public final class HotspotSettingsFragment extends Fragment {
     private boolean lastProxyPref;
     private final TunnelController.Listener proxyListener = s -> {
         View root = getView();
-        if (root != null) renderProxy(s);
+        if (root != null) {
+            renderProxy(s);
+            renderRootTether(); // the root leg's rules land on their own schedule
+        }
     };
 
     @Nullable
@@ -48,6 +53,25 @@ public final class HotspotSettingsFragment extends Fragment {
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container, @Nullable Bundle savedInstanceState) {
         View v = inflater.inflate(R.layout.fragment_settings_hotspot, container, false);
         controller = TunnelController.get(requireContext());
+        MaterialSwitch rootTether = v.findViewById(R.id.opt_root_tether);
+        rootTetherStatus = v.findViewById(R.id.root_tether_status);
+        rootTether.setChecked(controller.prefs().rootTethering(BuildConfig.ROOT_TETHERING_DEFAULT));
+        rootTether.setOnCheckedChangeListener((b, checked) -> {
+            controller.prefs().rootTethering(checked);
+            // the service takes the rules up or down at once; the next report keeps them in step
+            TunnelState st = controller.state();
+            if (st.isConnected() || st.isBusy()) {
+                try {
+                    requireContext().startService(new android.content.Intent(
+                            requireContext(), dev.urvpn.tunnel.core.TunnelService.class)
+                            .setAction(dev.urvpn.tunnel.core.TunnelService.ACTION_APPLY_VPN)
+                            .setPackage(requireContext().getPackageName()));
+                } catch (Throwable ignored) {
+                    // the next tether report applies it too
+                }
+            }
+            renderRootTether();
+        });
         MaterialSwitch hotspotProxy = v.findViewById(R.id.opt_hotspot_proxy);
         hotspotProxyBody = v.findViewById(R.id.hotspot_proxy_body);
         hotspotProxyStatus = v.findViewById(R.id.hotspot_proxy_status);
@@ -73,7 +97,25 @@ public final class HotspotSettingsFragment extends Fragment {
                         .setPositiveButton(R.string.action_confirm, (d, w) -> controller.hotspotProxyRegenerate())
                         .show());
         renderProxy(controller.state());
+        renderRootTether();
         return v;
+    }
+
+    /** The root leg's own status line: what its rules last came to. */
+    private void renderRootTether() {
+        if (rootTetherStatus == null) return;
+        int s = controller.prefs().rootTetherStatus();
+        if (!controller.prefs().rootTethering(BuildConfig.ROOT_TETHERING_DEFAULT)) {
+            rootTetherStatus.setText("");
+            return;
+        }
+        int text = s == dev.urvpn.tunnel.core.RootTetherStatus.ACTIVE ? R.string.root_tether_status_active
+                : s == dev.urvpn.tunnel.core.RootTetherStatus.WAITING ? R.string.root_tether_status_waiting
+                : s == dev.urvpn.tunnel.core.RootTetherStatus.NO_ROOT ? R.string.root_tether_status_no_root
+                : s == dev.urvpn.tunnel.core.RootTetherStatus.DENIED ? R.string.root_tether_status_denied
+                : s == dev.urvpn.tunnel.core.RootTetherStatus.ERROR ? R.string.root_tether_status_error
+                : 0;
+        rootTetherStatus.setText(text == 0 ? "" : getString(text));
     }
 
     @Override

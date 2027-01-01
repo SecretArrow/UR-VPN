@@ -14,7 +14,7 @@ android {
         minSdk 26
         targetSdk 36
         versionCode ((findProperty('versionCode') ?: '1') as Integer)
-        versionName (findProperty('versionName') ?: '1.6.2')
+        versionName (findProperty('versionName') ?: '1.7.0')
         // The gomobile AAR ships arm64-v8a, armeabi-v7a and x86_64 (about 85 MB of native library
         // each). Keep all three so the app also runs on emulators and Chromebooks; the libraries
         // are compressed inside the APK (packagingOptions below). A phone-only APK is about a third:
@@ -23,8 +23,23 @@ android {
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
     }
 
+    // Two builds of the same app: the plain one, and one for rooted phones whose default is
+    // the transparent tether mode (and which answers its own VPN-consent prompt through
+    // root). Same package: either installs over the other.
+    flavorDimensions 'mode'
+    productFlavors {
+        phone {
+            dimension 'mode'
+            buildConfigField 'boolean', 'ROOT_TETHERING_DEFAULT', 'false'
+        }
+        rooted {
+            dimension 'mode'
+            buildConfigField 'boolean', 'ROOT_TETHERING_DEFAULT', 'true'
+        }
+    }
+
     // Per-ABI APKs for the releases, plus one universal APK. The release workflow renames the
-    // outputs to UR-VPN_<version>_<abi>.apk.
+    // outputs to UR-VPN_<version>_<abi>.apk and UR-VPN-Rooted_<version>_<abi>.apk.
     splits {
         abi {
             enable true

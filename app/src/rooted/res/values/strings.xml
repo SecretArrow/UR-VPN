@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The rooted build says so on the launcher, so the two APKs never get confused. -->
+<resources>
+    <string name="app_name">UR VPN Root</string>
+</resources>

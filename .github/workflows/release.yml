@@ -64,7 +64,7 @@ jobs:
       - name: Verify signatures
         run: |
           BT=$(ls -d $ANDROID_HOME/build-tools/*/ | sort -V | tail -1)
-          for apk in app/build/outputs/apk/release/app-*.apk; do
+          for apk in app/build/outputs/apk/*/release/app-*.apk; do
             "$BT/apksigner" verify --print-certs "$apk" > /dev/null
             echo "verified $(basename "$apk")"
           done
@@ -72,10 +72,20 @@ jobs:
         run: |
           V="${{ steps.version.outputs.version }}"
           mkdir -p out
-          for apk in app/build/outputs/apk/release/app-*.apk; do
-            base=$(basename "$apk" .apk)                     # app-<abi>-release | app-universal-release
-            abi=$(echo "$base" | sed -e 's/^app-//' -e 's/-release$//')
-            cp "$apk" "out/UR-VPN_${V}_${abi}.apk"
+          # app-<flavor>-<abi>-release | app-<flavor>-universal-release; the plain build keeps
+          # its names, the rooted build adds arm64 and universal under its own name
+          for apk in app/build/outputs/apk/*/release/app-*.apk; do
+            base=$(basename "$apk" .apk)
+            flavor=$(echo "$base" | cut -d- -f2)
+            abi=$(echo "$base" | cut -d- -f3- | sed -e 's/-release$//')
+            if [ "$flavor" = "phone" ]; then
+              cp "$apk" "out/UR-VPN_${V}_${abi}.apk"
+            else
+              case "$abi" in
+                arm64-v8a|universal) cp "$apk" "out/UR-VPN-Rooted_${V}_${abi}.apk" ;;
+                *) echo "skipping the rooted $abi build" ;;
+              esac
+            fi
           done
           ls -la out
       - name: Checksums

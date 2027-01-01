@@ -346,6 +346,24 @@ public final class TunnelController {
         return ses == null ? "" : ses.dnsSettingsJson();
     }
 
+    /** The running TUN's own values — its v4 address, its DNS, its MTU — for the tests. */
+    public String tunConfigJson() {
+        TunnelSession ses = session;
+        if (ses == null) return "";
+        try {
+            VpnTunConfig cfg = VpnTunConfig.fromSession(ses, null);
+            JSONObject out = new JSONObject();
+            out.put("address", cfg.addressV4);
+            org.json.JSONArray dns = new org.json.JSONArray();
+            for (String d : cfg.dnsV4) dns.put(d);
+            out.put("dns", dns);
+            out.put("mtu", cfg.mtu);
+            return out.toString();
+        } catch (Throwable t) {
+            return "";
+        }
+    }
+
     /** The service re-reports the tether interfaces as the hotspot or usb tethering changes. */
     public void pushHotspotInterfaces(com.bringyour.hotspot.HotspotInterfaceList interfaces) {
         worker.post(() -> {

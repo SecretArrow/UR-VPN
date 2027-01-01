@@ -197,6 +197,13 @@
     <string name="opt_hotspot_proxy">Hotspot proxy (share the tunnel with devices)</string>
     <string name="opt_hotspot_proxy_help">Devices on this phone\'s Wi-Fi hotspot / USB tethering ride the tunnel too: set an HTTP/SOCKS5 proxy on each device with the credentials below. All devices use this one client (consuming the network, never sharing yours).</string>
     <string name="hotspot_proxy_status_active">Active — devices on this hotspot can join at the following address (HTTP / SOCKS5):</string>
+    <string name="card_root_tether_title">Transparent tethering (root access)</string>
+    <string name="opt_root_tether_help">With root access, the devices on this phone\'s Wi-Fi hotspot / USB tethering ride the tunnel with no proxy to set up. Needs Magisk/KernelSU: allow it when asked. This build also grants its own VPN permission. IPv4 only.</string>
+    <string name="root_tether_status_active">Active — tethered traffic rides the tunnel</string>
+    <string name="root_tether_status_waiting">Ready — waiting for a tethering interface</string>
+    <string name="root_tether_status_no_root">No root access (no Magisk/KernelSU)</string>
+    <string name="root_tether_status_denied">Root access refused — allow this app in Magisk/KernelSU</string>
+    <string name="root_tether_status_error">The tethering routing rules could not be applied</string>
     <string name="card_hotspot_title">Hotspot proxy</string>
     <string name="hotspot_proxy_status_waiting">Waiting for the hotspot / USB tethering… turn this phone\'s hotspot on and devices will be detected.</string>
     <string name="hotspot_proxy_error_listen">Could not listen on the proxy ports (taken by another app). Try turning it off and on.</string>

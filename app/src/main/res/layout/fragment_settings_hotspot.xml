@@ -11,6 +11,41 @@
         android:orientation="vertical"
         android:padding="@dimen/page_padding">
 
+        <!-- Root tethering: with root, the tethered gadgets ride the tunnel without a proxy -->
+        <com.google.android.material.card.MaterialCardView
+            android:id="@+id/root_tether_card"
+            style="@style/Widget.UrVpn.Card"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="@dimen/space_m">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="@dimen/space_l">
+
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/opt_root_tether"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/card_root_tether_title" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/opt_root_tether_help"
+                    android:textAppearance="@style/Widget.UrVpn.Label" />
+
+                <TextView
+                    android:id="@+id/root_tether_status"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_s"
+                    android:textAppearance="@style/Widget.UrVpn.Value" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
         <!-- Hotspot proxy: shared tunnel for the gadgets on this phone's hotspot / usb tethering -->
         <com.google.android.material.card.MaterialCardView
             android:id="@+id/hotspot_proxy_card"

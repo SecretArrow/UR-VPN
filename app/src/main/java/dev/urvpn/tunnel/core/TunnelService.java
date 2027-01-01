@@ -24,6 +24,7 @@ import androidx.core.app.NotificationManagerCompat;
 import androidx.core.content.ContextCompat;
 
 
+import dev.urvpn.tunnel.BuildConfig;
 import dev.urvpn.tunnel.R;
 import dev.urvpn.tunnel.ui.MainActivity;
 
@@ -201,9 +202,30 @@ public final class TunnelService extends VpnService {
                     + (platformTethered.isEmpty() ? "" : " from " + platformTethered));
             controller.pushHotspotInterfaces(report);
             reapplyVpn();
+            syncRootTether(report);
         } catch (Throwable t) {
             android.util.Log.w("TetherIfaces", "tether report failed", t);
         }
+    }
+
+    /**
+     * Carries the same report to the root tethering leg, on the VPN's executor: a su call can
+     * block for as long as the root manager waits for the user, so never on the main thread.
+     */
+    private void syncRootTether(com.bringyour.hotspot.HotspotInterfaceList report) {
+        final TunnelService self = this;
+        final com.bringyour.hotspot.HotspotInterfaceList r = report;
+        VPN_EXECUTOR.execute(() -> {
+            try {
+                RootTether.get().sync(self, self.controller.prefs(),
+                        self.controller.prefs().rootTethering(BuildConfig.ROOT_TETHERING_DEFAULT),
+                        RootTetherPlan.ifaces(r),
+                        VpnTunConfig.fromSession(self.controller.currentSession(), null),
+                        self.getPackageName());
+            } catch (Throwable ignored) {
+                // the proxy leg and the tunnel itself never depend on this one
+            }
+        });
     }
 
     /**
@@ -260,10 +282,11 @@ public final class TunnelService extends VpnService {
             controller.rotate();
         }
         if (ACTION_APPLY_VPN.equals(action)) {
-            // the device-vpn setting changed while the service runs: apply the TUN leg at
-            // once, in both directions
+            // the device-vpn or root-tethering setting changed while the service runs: apply
+            // the TUN leg and the root rules at once, in both directions
             if (controller.prefs().deviceVpn()) startVpn();
             else stopVpn();
+            syncRootTether(TetherIfaces.current(platformTethered));
             return START_STICKY;
         }
         boolean systemVpnStart = VpnService.SERVICE_INTERFACE.equals(action);
@@ -367,7 +390,19 @@ public final class TunnelService extends VpnService {
                 b.stop();
             } catch (Throwable ignored) {}
         }
-        if (controller != null) controller.setDeviceVpnActive(false);
+        if (controller != null) {
+            controller.setDeviceVpnActive(false);
+            // the root tethering rules point at this TUN: take them down with it
+            final TunnelService self = this;
+            VPN_EXECUTOR.execute(() -> {
+                try {
+                    RootTether.get().sync(self, self.controller.prefs(), false,
+                            java.util.Collections.emptyList(), null, self.getPackageName());
+                } catch (Throwable ignored) {
+                    // the rules answer to the next run's cleanup as well
+                }
+            });
+        }
     }
 
     private void applySession(TunnelSession session) {

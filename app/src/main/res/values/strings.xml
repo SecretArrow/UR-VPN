@@ -206,6 +206,13 @@
     <string name="opt_hotspot_proxy">Proxy hotspot (bagikan tunnel ke perangkat)</string>
     <string name="opt_hotspot_proxy_help">Perangkat yang terhubung ke hotspot Wi-Fi / USB tethering HP ini ikut lewat tunnel: atur proxy HTTP/SOCKS5 di perangkat itu dengan kredensial di bawah. Semua perangkat memakai satu client (menyalurkan, bukan berbagi internet Anda).</string>
     <string name="hotspot_proxy_status_active">Aktif — perangkat di hotspot ini bisa bergabung di alamat berikut (HTTP / SOCKS5):</string>
+    <string name="card_root_tether_title">Tethering transparan (akses root)</string>
+    <string name="opt_root_tether_help">Dengan akses root, perangkat yang terhubung lewat hotspot Wi-Fi / USB tethering ikut lewat tunnel tanpa mengatur proxy. Butuh Magisk/KernelSU: izinkan saat ditanya. Versi ini juga mengizinkan sendiri izin VPN-nya. IPv4 saja.</string>
+    <string name="root_tether_status_active">Aktif — trafik tethering lewat tunnel</string>
+    <string name="root_tether_status_waiting">Siap — menunggu antarmuka tethering aktif</string>
+    <string name="root_tether_status_no_root">Tidak ada akses root (Magisk/KernelSU tidak ada)</string>
+    <string name="root_tether_status_denied">Akses root ditolak — izinkan aplikasi ini di Magisk/KernelSU</string>
+    <string name="root_tether_status_error">Aturan routing tethering gagal dipasang</string>
     <string name="card_hotspot_title">Proxy hotspot</string>
     <string name="hotspot_proxy_status_waiting">Menunggu hotspot / USB tethering aktif… aktifkan hotspot HP ini, lalu perangkat akan terdeteksi.</string>
     <string name="hotspot_proxy_error_listen">Gagal mendengarkan port proxy (dipakai aplikasi lain). Coba matikan-nyalakan.</string>
