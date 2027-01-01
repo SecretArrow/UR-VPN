@@ -223,24 +223,15 @@ public class LiveTunnelInstrumentedTest {
     /**
      * Fetches the trace as the shell user, through the HTTP proxy when one is given, by
      * running {@link ShellProbe} under app_process with this test package's apk on the class
-     * path. UiAutomation's shell command is no shell (it runs the words as they come), so the
-     * environment and the class path live in a tiny script the test writes next to its files
-     * and runs with sh. Returns the address the probe saw; "" when it could not fetch.
+     * path. UiAutomation's shell command is no shell (it runs the words as they come, and the
+     * shell user cannot read the app's own folders), so the class path goes in through env's
+     * own arguments. Returns the address the probe saw; "" when it could not fetch.
      */
-    private static String shellTrace(Context ctx, String host, int port, String user, String pass) throws IOException {
-        File dir = ctx.getExternalFilesDir(null);
-        if (dir == null) return "";
+    private static String shellTrace(Context ctx, String host, int port, String user, String pass) {
         String apk = InstrumentationRegistry.getInstrumentation().getContext().getApplicationInfo().sourceDir;
-        File script = new File(dir, "probe.sh");
-        try (java.io.FileWriter w = new java.io.FileWriter(script)) {
-            w.write("#!/system/bin/sh\necho probe-start\nCLASSPATH=" + apk + " exec app_process /system/bin dev.urvpn.tunnel.ShellProbe \"$@\" 2>&1\n");
-        }
-        String cmd = "sh " + script.getAbsolutePath() + " " + TRACE;
+        String cmd = "env CLASSPATH=" + apk + " app_process /system/bin dev.urvpn.tunnel.ShellProbe " + TRACE;
         if (host != null) cmd += " " + host + " " + port + " " + user + " " + pass;
         String out = shell(cmd);
-        if (out.trim().isEmpty()) {
-            out = "no output; dir: " + shell("ls -l " + script.getParentFile().getAbsolutePath()).replace('\n', ' ');
-        }
         String ip = field(out, "ip=");
         if (ip.isEmpty()) Log.i(TAG, "probe output: " + out.replace('\n', ' '));
         return ip;
