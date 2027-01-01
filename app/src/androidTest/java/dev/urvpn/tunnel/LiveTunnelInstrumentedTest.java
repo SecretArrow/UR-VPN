@@ -217,7 +217,14 @@ public class LiveTunnelInstrumentedTest {
         }
         Log.i(TAG, "hotspot proxy endpoint on " + endpoint.optString("interface") + " " + endpoint.optString("host")
                 + " http=" + endpoint.optLong("http_port") + " socks=" + endpoint.optLong("socks_port"));
-        return shellTrace(ctx, endpoint.optString("host"), (int) endpoint.optLong("http_port"), user, pass);
+        // the new downstream makes the SDK re-dial its provider connections once: let that settle
+        Thread.sleep(3_000);
+        String ip = "";
+        for (int i = 0; i < 3 && ip.isEmpty(); i++) {
+            if (i > 0) Thread.sleep(3_000);
+            ip = shellTrace(ctx, endpoint.optString("host"), (int) endpoint.optLong("http_port"), user, pass);
+        }
+        return ip;
     }
 
     /**

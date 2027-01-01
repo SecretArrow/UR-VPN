@@ -81,6 +81,8 @@ final class TunnelSession {
     private final DeviceLocal device;
     private final List<Sub> subs = new ArrayList<>();
     private HotspotProxy hotspotProxy;
+    /** The last tether-interface report the proxy received ({@link #describeInterfaces}); null until one. */
+    private volatile String interfacesReported;
     private volatile boolean closed;
 
     private TunnelSession(NetworkSpaceManager manager, DeviceLocal device) {
@@ -734,12 +736,36 @@ final class TunnelSession {
         call(() -> device.networkChanged());
     }
 
-    /** Reports the current tether interfaces (the service re-reports them as they change). */
+    /**
+     * Reports the current tether interfaces (the service re-reports them as they change, and
+     * on a slow poll for the vendors that name the hotspot without a broadcast). Only a report
+     * that differs from the last one reaches the SDK: the SDK answers {@code networkChanged}
+     * by closing and re-dialing every provider connection, so repeating it on the poll tore
+     * the tunnel down every ten seconds and cut whatever was in flight.
+     */
     void updateHotspotInterfaces(HotspotInterfaceList interfaces) {
         HotspotProxy p = hotspotProxy;
         if (p == null) return;
+        String report = describeInterfaces(interfaces);
+        if (report.equals(interfacesReported)) return; // null until the first report
+        interfacesReported = report;
         call(() -> p.setInterfaces(interfaces));
-        call(() -> device.networkChanged()); // let the proxy and the NAT re-evaluate at once
+        call(() -> device.networkChanged()); // a new downstream: the proxy and the NAT re-evaluate at once
+    }
+
+    /** The report as comparable text: names, roles and addresses in order. */
+    private static String describeInterfaces(HotspotInterfaceList interfaces) {
+        StringBuilder out = new StringBuilder();
+        int n = interfaces == null ? 0 : (int) interfaces.len();
+        for (int i = 0; i < n; i++) {
+            HotspotInterface iface = interfaces.get(i);
+            out.append(iface.getName()).append(iface.getTethered() ? "T" : "t").append(iface.getUpstream() ? "U" : "u");
+            com.bringyour.sdk.StringList addresses = iface.getAddresses();
+            int a = addresses == null ? 0 : (int) addresses.len();
+            for (int j = 0; j < a; j++) out.append(' ').append(addresses.get(j));
+            out.append(';');
+        }
+        return out.toString();
     }
 
     /** The proxy's status and devices in one object for the dashboard; null when unavailable. */
