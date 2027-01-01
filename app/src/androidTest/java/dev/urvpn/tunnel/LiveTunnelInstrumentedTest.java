@@ -73,7 +73,7 @@ public class LiveTunnelInstrumentedTest {
                     + " | end state " + describe(c.state()), s);
             long connectSec = (System.currentTimeMillis() - t0) / 1000;
             Log.i(TAG, "connected in " + connectSec + "s, providers=" + s.providersConnected
-                    + " dns=" + (c.currentSession() == null ? "" : c.currentSession().dnsSettingsJson()));
+                    + " dns=" + c.dnsSettingsJson());
 
             // the stability window: one fetch through the tunnel every FETCH_GAP_MS
             boolean wasConnected = true;

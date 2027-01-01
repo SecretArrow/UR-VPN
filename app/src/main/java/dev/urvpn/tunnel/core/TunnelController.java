@@ -314,6 +314,12 @@ public final class TunnelController {
         });
     }
 
+    /** The DNS resolver in force, for diagnostics; empty without a session. */
+    public String dnsSettingsJson() {
+        TunnelSession ses = session;
+        return ses == null ? "" : ses.dnsSettingsJson();
+    }
+
     /** The service re-reports the tether interfaces as the hotspot or usb tethering changes. */
     public void pushHotspotInterfaces(com.bringyour.hotspot.HotspotInterfaceList interfaces) {
         worker.post(() -> {
