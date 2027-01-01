@@ -216,7 +216,7 @@
     <string name="hotspot_proxy_off_hint">Turn the tunnel on to start the hotspot proxy.</string>
     <string name="hotspot_proxy_copy">Copy</string>
     <string name="hotspot_proxy_copied">Copied</string>
-    <string name="hotspot_proxy_mode_hint">Android does not forward a tethered device\'s traffic into an app\'s VPN without root access, so tethered devices do not join the tunnel by themselves. On the PC or other device, set a manual proxy to the address and port below (use the row of the interface that device is on: a USB client uses the USB row, not the Wi-Fi one) and enter the same username and password. On Windows: Settings → Network &amp; Internet → Proxy → Manual proxy setup.</string>
+    <string name="hotspot_proxy_mode_hint">Android does not forward a tethered device\'s traffic into an app\'s VPN without root access, so tethered devices do not join the tunnel by themselves. On the PC or other device, set a manual proxy to the address and port below (use the row of the interface that device is on: a USB client uses the USB row, not the Wi-Fi one) and enter the same username and password. On Windows: Settings → Network &amp; Internet → Proxy → Manual proxy setup. The browser asks for the proxy\'s user name and password when it first opens: enter the username and password from this screen. Check the device\'s address on an IP-checker site once the proxy is on.</string>
     <!-- Locations: sort, filter, loading -->
     <string name="sort_label">Sort</string>
     <string name="sort_providers">Most providers</string>

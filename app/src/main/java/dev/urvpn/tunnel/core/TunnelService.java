@@ -168,10 +168,13 @@ public final class TunnelService extends VpnService {
             // the register call returns the platform's last sticky tether state: the
             // interfaces may already be tethered when the tunnel starts, and an OEM
             // that does not redeliver the hidden broadcast to third-party receivers
-            // never fires onReceive at all
+            // never fires onReceive at all. The broadcast is protected (only the
+            // system may send it), so an exported receiver is safe — and unlike
+            // RECEIVER_NOT_EXPORTED it also receives that sticky state, whose
+            // sender is unknown at delivery
             Intent sticky = androidx.core.content.ContextCompat.registerReceiver(this,
                     tetherReceiver, filter,
-                    androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED);
+                    androidx.core.content.ContextCompat.RECEIVER_EXPORTED);
             if (sticky != null) {
                 platformTethered.clear();
                 collect(sticky, EXTRA_ACTIVE_TETHER);
