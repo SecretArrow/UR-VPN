@@ -141,7 +141,8 @@ public class LiveTunnelInstrumentedTest {
         assertTrue("only " + ok + "/" + FETCHES + " fetches went through", ok >= (FETCHES * 4) / 5);
         assertTrue("the tunnel dropped " + drops + " times in the window", drops <= 1);
         if (!wantCountry.isEmpty()) {
-            assertEquals("exit not in the chosen country", wantCountry, pinnedLoc);
+            assertTrue("exit not in the chosen country: want " + wantCountry + " got " + pinnedLoc,
+                    wantCountry.equalsIgnoreCase(pinnedLoc));
         }
     }
 
@@ -187,7 +188,7 @@ public class LiveTunnelInstrumentedTest {
         for (LocationEntry l : locations) {
             if (!"country".equals(l.type) || l.providerCount <= 0) continue;
             if (fallback == null) fallback = l;
-            if ("US".equals(l.countryCode)) return l;
+            if ("us".equalsIgnoreCase(l.countryCode)) return l;
         }
         return fallback;
     }

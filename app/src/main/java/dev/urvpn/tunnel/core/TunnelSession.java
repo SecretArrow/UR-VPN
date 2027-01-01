@@ -174,19 +174,23 @@ final class TunnelSession {
     }
 
     /**
-     * DNS that keeps answering on networks where the post-quantum DoH handshakes stall (the
-     * live session log showed the resolver refusing Quad9 and DNS.SB under post-quantum and
-     * then waiting ~30 s on Cloudflare): lookups fall back to plain DNS carried inside the
-     * tunnel — invisible to the carrier, the exit sees it like any other traffic — and the DoH
-     * servers are used whatever their key exchange. The tunnel itself stays post-quantum, so
-     * the inner handshake's curve does not weaken the path; with the stock preset alone,
-     * post-quantum leaves a single DoH operator.
+     * DNS that answers at once. The live sessions showed the stock resolver stalling: under
+     * post-quantum it refuses Quad9 and DNS.SB (only Cloudflare offers a hybrid key exchange)
+     * and then waits some thirty seconds on Cloudflare's handshake inside the tunnel, so the
+     * first lookups after a connect timed out. Lookups now go out as plain DNS carried inside
+     * the tunnel — encrypted by the tunnel itself, invisible to the carrier and the local
+     * network, and the exit sees them like any other traffic — which is also the shape of the
+     * SDK's own regional presets for networks where DoH fails. The phone's own resolver stays
+     * as the last resort for the moments before the tunnel carries anything.
      */
     private void applyDnsResilience() {
         try {
             com.bringyour.sdk.DnsResolverSettings dns = device.getDnsResolverSettings();
             if (dns == null) dns = new com.bringyour.sdk.DnsResolverSettings();
+            dns.setEnableRemoteDoh(false);
+            dns.setEnableLocalDoh(false);
             dns.setEnableRemoteDns(true);
+            dns.setEnableLocalDns(true);
             device.setDnsResolverSettings(dns);
         } catch (Throwable t) {
             // the SDK's defaults still resolve
