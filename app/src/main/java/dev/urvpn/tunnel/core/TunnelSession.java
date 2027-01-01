@@ -168,8 +168,47 @@ final class TunnelSession {
         call(() -> device.setPerformanceProfile(profile));
         call(() -> device.setBlockerEnabled(blockerEnabled));
         call(() -> device.setAutoSave(false));
+        applyDnsResilience();
 
         verifySafety();
+    }
+
+    /**
+     * DNS that keeps answering on networks where the post-quantum DoH handshakes stall (the
+     * live session log showed the resolver refusing Quad9 and DNS.SB under post-quantum and
+     * then waiting ~30 s on Cloudflare): lookups fall back to plain DNS carried inside the
+     * tunnel — invisible to the carrier, the exit sees it like any other traffic — and the DoH
+     * servers are used whatever their key exchange. The tunnel itself stays post-quantum, so
+     * the inner handshake's curve does not weaken the path; with the stock preset alone,
+     * post-quantum leaves a single DoH operator.
+     */
+    private void applyDnsResilience() {
+        try {
+            com.bringyour.sdk.DnsResolverSettings dns = device.getDnsResolverSettings();
+            if (dns == null) dns = new com.bringyour.sdk.DnsResolverSettings();
+            dns.setEnableRemoteDns(true);
+            device.setDnsResolverSettings(dns);
+        } catch (Throwable t) {
+            // the SDK's defaults still resolve
+        }
+    }
+
+    /** The resolver in force, for diagnostics; empty when the device has none. */
+    String dnsSettingsJson() {
+        try {
+            com.bringyour.sdk.DnsResolverSettings d = device.getDnsResolverSettings();
+            if (d == null) return "";
+            return new org.json.JSONObject()
+                    .put("preset", d.getPresetId() == null ? "" : d.getPresetId())
+                    .put("remote_doh", d.getEnableRemoteDoh())
+                    .put("local_doh", d.getEnableLocalDoh())
+                    .put("remote_dns", d.getEnableRemoteDns())
+                    .put("local_dns", d.getEnableLocalDns())
+                    .put("fallback", d.getEnableFallback())
+                    .toString();
+        } catch (Throwable t) {
+            return "";
+        }
     }
 
     /** Throws when the device is not in the safe state. */

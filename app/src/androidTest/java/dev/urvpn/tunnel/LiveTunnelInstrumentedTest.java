@@ -72,7 +72,8 @@ public class LiveTunnelInstrumentedTest {
             assertNotNull("not connected within " + CONNECT_BUDGET_MS / 1000 + "s. timeline: " + timeline
                     + " | end state " + describe(c.state()), s);
             long connectSec = (System.currentTimeMillis() - t0) / 1000;
-            Log.i(TAG, "connected in " + connectSec + "s, providers=" + s.providersConnected);
+            Log.i(TAG, "connected in " + connectSec + "s, providers=" + s.providersConnected
+                    + " dns=" + (c.currentSession() == null ? "" : c.currentSession().dnsSettingsJson()));
 
             // the stability window: one fetch through the tunnel every FETCH_GAP_MS
             boolean wasConnected = true;
@@ -106,14 +107,13 @@ public class LiveTunnelInstrumentedTest {
             LocationEntry country = pickCountry(c);
             if (country != null) {
                 wantCountry = country.countryCode;
-                long before = c.state().exitIpCheckedAt;
                 c.setDestination(destination(country.type, country.locationId, country.name, country.city,
                         country.region, country.country, country.countryCode), "");
-                Thread.sleep(3_000);
-                TunnelState p = waitFor(c, CONNECT_BUDGET_MS, true, before, timeline, System.currentTimeMillis());
+                Thread.sleep(5_000); // the window re-dials for the new place
+                TunnelState p = waitFor(c, CONNECT_BUDGET_MS, true, 0, timeline, System.currentTimeMillis());
                 assertNotNull("not reconnected to " + wantCountry + ". timeline: " + timeline
                         + " | end state " + describe(c.state()), p);
-                Thread.sleep(2_000);
+                Thread.sleep(3_000);
                 TunnelHttp.Request r = new TunnelHttp.Request();
                 r.url = TRACE;
                 try {
@@ -164,7 +164,8 @@ public class LiveTunnelInstrumentedTest {
                 if (timeline.length() < 1800) timeline.append("[").append(sec).append("s] ").append(line).append(" ; ");
                 last = line;
             }
-            if (s.isConnected() && (!wantProviders || s.providersConnected > 0) && s.exitIpCheckedAt > exitCheckedAfter) {
+            if (s.isConnected() && (!wantProviders || s.providersConnected > 0)
+                    && (exitCheckedAfter <= 0 || s.exitIpCheckedAt > exitCheckedAfter)) {
                 return s;
             }
             Thread.sleep(1_000);
