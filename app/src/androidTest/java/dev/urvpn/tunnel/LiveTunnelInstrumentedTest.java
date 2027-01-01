@@ -197,34 +197,40 @@ public class LiveTunnelInstrumentedTest {
         interfaces.add(iface);
         c.pushHotspotInterfaces(interfaces);
 
-        JSONObject endpoint = null;
-        String user = "";
-        String pass = "";
-        for (int i = 0; i < 30 && endpoint == null; i++) {
+        // The service's own poll reports the emulator's real tether state (none) and the proxy
+        // unbinds that report: probe right after the listener comes up, and report the
+        // downstream again for the next try when the poll got in between.
+        for (int attempt = 1; attempt <= 3; attempt++) {
+            if (attempt > 1) c.pushHotspotInterfaces(interfaces);
+            JSONObject[] found = listeningProxy(c, attempt == 1 ? 30 : 10);
+            if (found == null) {
+                Log.i(TAG, "hotspot proxy never listened: " + c.state().hotspotProxyJson);
+                return "";
+            }
+            JSONObject p = found[0];
+            JSONObject endpoint = found[1];
+            Log.i(TAG, "hotspot proxy endpoint on " + endpoint.optString("interface") + " " + endpoint.optString("host")
+                    + " http=" + endpoint.optLong("http_port") + " socks=" + endpoint.optLong("socks_port")
+                    + " (try " + attempt + ")");
+            String ip = shellTrace(ctx, endpoint.optString("host"), (int) endpoint.optLong("http_port"),
+                    p.optString("username", ""), p.optString("password", ""));
+            if (!ip.isEmpty()) return ip;
+        }
+        return "";
+    }
+
+    /** Waits for the proxy to listen; the status object and its first endpoint, or null. */
+    private static JSONObject[] listeningProxy(TunnelController c, int seconds) throws InterruptedException {
+        for (int i = 0; i < seconds; i++) {
             Thread.sleep(1_000);
             String json = c.state().hotspotProxyJson;
             if (json.isEmpty()) continue;
             JSONObject p = new JSONObject(json);
             JSONArray eps = p.optJSONArray("endpoints");
             if (!p.optBoolean("listening", false) || eps == null || eps.length() == 0) continue;
-            endpoint = eps.optJSONObject(0);
-            user = p.optString("username", "");
-            pass = p.optString("password", "");
+            return new JSONObject[] {p, eps.optJSONObject(0)};
         }
-        if (endpoint == null) {
-            Log.i(TAG, "hotspot proxy never listened: " + c.state().hotspotProxyJson);
-            return "";
-        }
-        Log.i(TAG, "hotspot proxy endpoint on " + endpoint.optString("interface") + " " + endpoint.optString("host")
-                + " http=" + endpoint.optLong("http_port") + " socks=" + endpoint.optLong("socks_port"));
-        // the new downstream makes the SDK re-dial its provider connections once: let that settle
-        Thread.sleep(3_000);
-        String ip = "";
-        for (int i = 0; i < 3 && ip.isEmpty(); i++) {
-            if (i > 0) Thread.sleep(3_000);
-            ip = shellTrace(ctx, endpoint.optString("host"), (int) endpoint.optLong("http_port"), user, pass);
-        }
-        return ip;
+        return null;
     }
 
     /**

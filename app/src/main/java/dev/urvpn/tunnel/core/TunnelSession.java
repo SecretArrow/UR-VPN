@@ -739,9 +739,11 @@ final class TunnelSession {
     /**
      * Reports the current tether interfaces (the service re-reports them as they change, and
      * on a slow poll for the vendors that name the hotspot without a broadcast). Only a report
-     * that differs from the last one reaches the SDK: the SDK answers {@code networkChanged}
-     * by closing and re-dialing every provider connection, so repeating it on the poll tore
-     * the tunnel down every ten seconds and cut whatever was in flight.
+     * that differs from the last one reaches the proxy, and nothing else is told: the SDK
+     * answers {@code networkChanged} by closing and re-dialing every provider connection, so
+     * the earlier re-report on every poll tore the tunnel down every ten seconds and cut
+     * whatever was in flight. The proxy takes the downstreams from its own interface list, as
+     * in URnetwork's own app.
      */
     void updateHotspotInterfaces(HotspotInterfaceList interfaces) {
         HotspotProxy p = hotspotProxy;
@@ -750,7 +752,6 @@ final class TunnelSession {
         if (report.equals(interfacesReported)) return; // null until the first report
         interfacesReported = report;
         call(() -> p.setInterfaces(interfaces));
-        call(() -> device.networkChanged()); // a new downstream: the proxy and the NAT re-evaluate at once
     }
 
     /** The report as comparable text: names, roles and addresses in order. */
