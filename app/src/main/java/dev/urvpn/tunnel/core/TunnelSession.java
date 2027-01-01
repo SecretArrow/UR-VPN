@@ -120,7 +120,7 @@ final class TunnelSession {
             if (device == null) throw new SdkException("SDK: device tidak dibuat");
 
             TunnelSession s = new TunnelSession(manager, device);
-            s.applySafety(blockerEnabled, singleExit, hotspotProxyEnabled);
+            s.applySafety(blockerEnabled, singleExit, false);
             s.addListeners(cb);
             s.openHotspotProxy(hotspotProxyEnabled, cb);
             return s;
@@ -147,9 +147,11 @@ final class TunnelSession {
         call(() -> device.setProvidePaused(true));
         call(() -> device.setProvideExtender(false));
         call(() -> device.setProvideExtenderPortMapping(false));
-        // route-local is a client feature: tethered gadgets that reach the TUN ride this
-        // client's exits (consuming, never providing), so it follows the hotspot switch
-        call(() -> device.setRouteLocal(routeLocal));
+        // routeLocal is "allow local traffic when disconnected": on, a packet the tunnel has no
+        // destination for leaves the phone on the carrier's own route, in the clear, with the
+        // real address. Off is the kill switch: the SDK drops such packets itself. It is off,
+        // whatever the hotspot switch says.
+        call(() -> device.setRouteLocal(false));
 
         PerformanceProfile loaded = Sdk.defaultPerformanceProfile();
         final PerformanceProfile profile = loaded == null ? new PerformanceProfile() : loaded;
@@ -724,7 +726,11 @@ final class TunnelSession {
     /** Turns the hotspot proxy on or off while the session runs. */
     void setHotspotProxyEnabled(boolean on) {
         call(() -> device.setHotspotProxyEnabled(on));
-        call(() -> device.setRouteLocal(on)); // the transparent tether path follows the switch
+    }
+
+    /** The SDK device the packet flow attaches to; null once the session is closed. */
+    com.bringyour.sdk.DeviceLocal device() {
+        return closed ? null : device;
     }
 
     /** The phone's network changed: let the SDK re-evaluate its routes right away. */

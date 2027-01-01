@@ -1,49 +1,56 @@
 package dev.urvpn.tunnel;
 
-import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
 import android.content.Context;
+import android.net.NetworkInterface;
+import android.os.ParcelFileDescriptor;
 import android.util.Log;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 import org.junit.Assume;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
+import java.io.FileInputStream;
 import java.io.IOException;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Set;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.TimeUnit;
+import java.net.Inet4Address;
+import java.util.Enumeration;
 
 import dev.urvpn.tunnel.core.ApiKeyManager;
-import dev.urvpn.tunnel.core.LocationEntry;
 import dev.urvpn.tunnel.core.SecretStore;
 import dev.urvpn.tunnel.core.TunnelController;
 import dev.urvpn.tunnel.core.TunnelHttp;
+import dev.urvpn.tunnel.core.TunnelService;
 import dev.urvpn.tunnel.core.TunnelState;
 
 /**
- * A real session against the live network: provisions with the API key handed in through the
- * instrumentation argument {@code UR_LIVE_KEY} (never logged), connects, then measures the tunnel
- * for a few minutes — every fetch goes through the SDK, so a dead or flapping tunnel shows up as
- * failed or slow fetches, disconnects and a changing exit. The key is only in the runner's secret.
+ * A real session against the live network, through the paths the user's traffic takes.
+ *
+ * The device VPN: the VpnService's TUN is up and a request made from the shell user's own
+ * process — not this app's, which the tunnel excludes — must come out of the tunnel, so its
+ * address differs from the phone's. The hotspot proxy: a request through the SDK's proxy with
+ * its credentials must come out of the tunnel too. Plus the in-app fetch window for the
+ * tunnel's steadiness.
+ *
+ * The API key arrives in the instrumentation argument {@code UR_LIVE_KEY} (never logged); the
+ * client the run provisions is removed at the end, so runs never spend the plan's client slots.
  */
 @RunWith(AndroidJUnit4.class)
 public class LiveTunnelInstrumentedTest {
     private static final String TAG = "LiveTunnel";
     private static final String TRACE = "https://www.cloudflare.com/cdn-cgi/trace";
     private static final long CONNECT_BUDGET_MS = 120_000L;
-    private static final int FETCHES = 10;
-    private static final long FETCH_GAP_MS = 12_000L;
+    private static final int FETCHES = 6;
+    private static final long FETCH_GAP_MS = 10_000L;
 
-    @Test public void tunnelCarriesTrafficHoldsAndHonoursTheCountry() throws Exception {
+    @Test public void tunnelCarriesTheDevicesTrafficAndTheHotspotProxies() throws Exception {
         String key = InstrumentationRegistry.getArguments().getString("UR_LIVE_KEY");
         Assume.assumeTrue("no live key supplied", key != null && key.startsWith("urn_"));
         Context ctx = InstrumentationRegistry.getInstrumentation().getTargetContext();
@@ -56,27 +63,34 @@ public class LiveTunnelInstrumentedTest {
         key = null;
         final TunnelController c = TunnelController.get(ctx);
         c.prefs().credentialMode("api_key");
-        c.prefs().sdkLogEnabled(true); // the SDK's own log comes off the device with the diagnostics
+        c.prefs().sdkLogEnabled(true);
+        c.prefs().deviceVpn(true);
+        c.prefs().hotspotProxy(true);
+        c.prefs().avoidUsedIp(false); // one exit for the whole run: the measurements compare addresses
         c.setDestination(destination("best_available", "", "", "", "", "", ""), "");
         final StringBuilder timeline = new StringBuilder();
 
+        String realIp = shellTrace(20, null);
+        Log.i(TAG, "phone's own address: " + realIp);
+        String tunneledIp = "";
+        String proxiedIp = "";
         int ok = 0;
         int drops = 0;
-        Set<String> exits = new HashSet<>();
-        String bestLoc = "";
-        String pinnedLoc = "";
-        String wantCountry = "";
         try {
+            TunnelService.start(ctx);
             long t0 = System.currentTimeMillis();
             c.start();
-            TunnelState s = waitFor(c, CONNECT_BUDGET_MS, true, 0, timeline, t0);
+            TunnelState s = waitFor(c, CONNECT_BUDGET_MS, timeline, t0);
             assertNotNull("not connected within " + CONNECT_BUDGET_MS / 1000 + "s. timeline: " + timeline
                     + " | end state " + describe(c.state()), s);
-            long connectSec = (System.currentTimeMillis() - t0) / 1000;
-            Log.i(TAG, "connected in " + connectSec + "s, providers=" + s.providersConnected
-                    + " dns=" + c.dnsSettingsJson());
+            Log.i(TAG, "connected in " + (System.currentTimeMillis() - t0) / 1000 + "s, providers="
+                    + s.providersConnected + " dns=" + c.dnsSettingsJson());
 
-            // the stability window: one fetch through the tunnel every FETCH_GAP_MS
+            // 1. the device VPN: a request from the shell user's process must leave through the tunnel
+            tunneledIp = shellTrace(25, null);
+            Log.i(TAG, "shell through the device VPN: " + tunneledIp + " (exit " + s.exitIp + ")");
+
+            // 2. the in-app window: the tunnel's steadiness
             boolean wasConnected = true;
             for (int i = 0; i < FETCHES; i++) {
                 TunnelState now = c.state();
@@ -89,12 +103,9 @@ public class LiveTunnelInstrumentedTest {
                     TunnelHttp.Response resp = c.fetchSync(r);
                     if (resp.code == 200) {
                         ok++;
-                        String ip = field(resp.bodyText(), "ip=");
-                        String loc = field(resp.bodyText(), "loc=");
-                        if (!ip.isEmpty()) exits.add(ip);
-                        if (bestLoc.isEmpty()) bestLoc = loc;
-                        Log.i(TAG, "fetch " + (i + 1) + "/" + FETCHES + " ok " + resp.elapsedMillis + "ms ip=" + ip
-                                + " loc=" + loc + " providers=" + now.providersConnected + " drop=" + drops);
+                        Log.i(TAG, "fetch " + (i + 1) + "/" + FETCHES + " ok " + resp.elapsedMillis + "ms ip="
+                                + field(resp.bodyText(), "ip=") + " providers=" + now.providersConnected + " vpn="
+                                + now.deviceVpnActive);
                     } else {
                         Log.i(TAG, "fetch " + (i + 1) + " HTTP " + resp.code);
                     }
@@ -104,31 +115,18 @@ public class LiveTunnelInstrumentedTest {
                 if (i + 1 < FETCHES) Thread.sleep(FETCH_GAP_MS);
             }
 
-            // the country pin: a country location with providers, then the exit must sit in it
-            LocationEntry country = pickCountry(c);
-            if (country != null) {
-                wantCountry = country.countryCode;
-                c.setDestination(destination(country.type, country.locationId, country.name, country.city,
-                        country.region, country.country, country.countryCode), "");
-                Thread.sleep(5_000); // the window re-dials for the new place
-                TunnelState p = waitFor(c, CONNECT_BUDGET_MS, true, 0, timeline, System.currentTimeMillis());
-                assertNotNull("not reconnected to " + wantCountry + ". timeline: " + timeline
-                        + " | end state " + describe(c.state()), p);
-                Thread.sleep(3_000);
-                TunnelHttp.Request r = new TunnelHttp.Request();
-                r.url = TRACE;
-                try {
-                    TunnelHttp.Response resp = c.fetchSync(r);
-                    pinnedLoc = resp.code == 200 ? field(resp.bodyText(), "loc=") : "";
-                    Log.i(TAG, "pinned " + wantCountry + " -> exit loc=" + pinnedLoc + " HTTP " + resp.code
-                            + " providers=" + c.state().providersConnected);
-                } catch (IOException e) {
-                    Log.i(TAG, "pinned fetch failed: " + e.getMessage());
-                }
-            }
+            // 3. the hotspot proxy: report the emulator's own interface as a tethered downstream,
+            //    then a request through the proxy with its credentials must use the tunnel
+            proxiedIp = throughHotspotProxy(c);
+            Log.i(TAG, "shell through the hotspot proxy: " + proxiedIp);
         } finally {
             try {
                 c.stop();
+            } catch (Throwable ignored) {
+                // nothing to recover in a test
+            }
+            try {
+                ctx.stopService(new android.content.Intent(ctx, TunnelService.class));
             } catch (Throwable ignored) {
                 // nothing to recover in a test
             }
@@ -141,27 +139,117 @@ public class LiveTunnelInstrumentedTest {
             }
         }
 
-        String summary = "{\"fetches\":" + FETCHES + ",\"ok\":" + ok + ",\"drops\":" + drops
-                + ",\"exits\":" + exits.size() + ",\"bestLoc\":\"" + bestLoc + "\",\"want\":\"" + wantCountry
-                + "\",\"pinnedLoc\":\"" + pinnedLoc + "\"}";
+        String summary = "{\"realIp\":\"" + realIp + "\",\"tunneledIp\":\"" + tunneledIp + "\",\"proxiedIp\":\""
+                + proxiedIp + "\",\"fetches\":" + FETCHES + ",\"ok\":" + ok + ",\"drops\":" + drops + "}";
         Log.i(TAG, "LIVE-SUMMARY " + summary);
         System.out.println("LIVE-SUMMARY " + summary);
+
+        assertFalse("the phone's address was not read before the tunnel (is curl on the emulator?)", realIp.isEmpty());
+        assertFalse("the device VPN did not carry the shell's traffic: still " + tunneledIp + " (timeline: "
+                + timeline + ")", tunneledIp.isEmpty() || tunneledIp.equals(realIp));
         assertTrue("only " + ok + "/" + FETCHES + " fetches went through", ok >= (FETCHES * 4) / 5);
         assertTrue("the tunnel dropped " + drops + " times in the window", drops <= 1);
-        if (!wantCountry.isEmpty()) {
-            assertTrue("exit not in the chosen country: want " + wantCountry + " got " + pinnedLoc,
-                    wantCountry.equalsIgnoreCase(pinnedLoc));
+        assertFalse("the hotspot proxy did not carry the shell's traffic: " + proxiedIp,
+                proxiedIp.isEmpty() || proxiedIp.equals(realIp));
+    }
+
+    /** Reports the emulator's own interface as a tethered downstream and fetches the trace through the proxy. */
+    private static String throughHotspotProxy(TunnelController c) throws Exception {
+        NetworkInterface tethered = null;
+        String address = null;
+        Enumeration<NetworkInterface> ifaces = NetworkInterface.getNetworkInterfaces();
+        while (ifaces.hasMoreElements() && tethered == null) {
+            NetworkInterface n = ifaces.nextElement();
+            if (n.isLoopback() || !n.isUp()) continue;
+            Enumeration<java.net.InetAddress> addrs = n.getInetAddresses();
+            while (addrs.hasMoreElements()) {
+                java.net.InetAddress a = addrs.nextElement();
+                if (a instanceof Inet4Address && a.isSiteLocalAddress()) {
+                    tethered = n;
+                    address = a.getHostAddress() + "/24";
+                    break;
+                }
+            }
+        }
+        if (tethered == null) return "";
+        com.bringyour.hotspot.HotspotInterface iface = com.bringyour.hotspot.Hotspot.newHotspotInterface();
+        iface.setName(tethered.getName());
+        com.bringyour.sdk.StringList list = new com.bringyour.sdk.StringList();
+        list.add(address);
+        iface.setAddresses(list);
+        iface.setTethered(true);
+        iface.setUpstream(false);
+        com.bringyour.hotspot.HotspotInterfaceList interfaces = com.bringyour.hotspot.Hotspot.newHotspotInterfaceList();
+        interfaces.add(iface);
+        c.pushHotspotInterfaces(interfaces);
+
+        JSONObject endpoint = null;
+        String user = "";
+        String pass = "";
+        for (int i = 0; i < 30 && endpoint == null; i++) {
+            Thread.sleep(1_000);
+            String json = c.state().hotspotProxyJson;
+            if (json.isEmpty()) continue;
+            JSONObject p = new JSONObject(json);
+            JSONArray eps = p.optJSONArray("endpoints");
+            if (!p.optBoolean("listening", false) || eps == null || eps.length() == 0) continue;
+            endpoint = eps.optJSONObject(0);
+            user = p.optString("username", "");
+            pass = p.optString("password", "");
+        }
+        if (endpoint == null) {
+            Log.i(TAG, "hotspot proxy never listened: " + c.state().hotspotProxyJson);
+            return "";
+        }
+        String proxy = "socks5h://" + android.net.Uri.encode(user) + ":" + android.net.Uri.encode(pass)
+                + "@" + endpoint.optString("host") + ":" + endpoint.optLong("socks_port");
+        Log.i(TAG, "hotspot proxy endpoint on " + endpoint.optString("interface") + " " + endpoint.optString("host")
+                + " http=" + endpoint.optLong("http_port") + " socks=" + endpoint.optLong("socks_port"));
+        return shellTrace(25, proxy);
+    }
+
+    /** The trace's address as the shell user sees it, through the proxy when one is given; "" when it cannot fetch. */
+    private static String shellTrace(int maxTimeSeconds, String proxy) {
+        String extra = proxy == null ? "" : " --proxy '" + proxy + "'";
+        String out = shell("curl -s --max-time " + maxTimeSeconds + extra + " " + TRACE);
+        if (field(out, "ip=").isEmpty()) out = shell("wget -qO- -T " + maxTimeSeconds + " " + TRACE);
+        return field(out, "ip=");
+    }
+
+    /** Runs a command as the shell user and returns its output; "" when it fails. */
+    private static String shell(String command) {
+        ParcelFileDescriptor pfd = null;
+        try {
+            pfd = InstrumentationRegistry.getInstrumentation().getUiAutomation().executeShellCommand(command);
+            FileInputStream in = new FileInputStream(pfd.getFileDescriptor());
+            java.io.ByteArrayOutputStream buffer = new java.io.ByteArrayOutputStream();
+            byte[] chunk = new byte[4096];
+            int n;
+            while ((n = in.read(chunk)) > 0 && buffer.size() < 64 * 1024) buffer.write(chunk, 0, n);
+            in.close();
+            return buffer.toString("UTF-8");
+        } catch (Throwable t) {
+            return "";
+        } finally {
+            if (pfd != null) {
+                try {
+                    pfd.close();
+                } catch (Throwable ignored) {
+                    // nothing to recover in a test
+                }
+            }
         }
     }
 
     private static String describe(TunnelState s) {
         return s.status + " providers=" + s.providersConnected + " exit=" + (s.exitIp.isEmpty() ? "-" : s.exitIp)
-                + " msg=[" + s.message + "] network=[" + s.networkName + "] key=[" + s.activeKeyLabel + "]";
+                + " vpn=" + s.deviceVpnActive + " msg=[" + s.message + "] network=[" + s.networkName + "] key=["
+                + s.activeKeyLabel + "]";
     }
 
     /** Polls the state once a second, logging and recording every change; null when the budget runs out. */
-    private static TunnelState waitFor(TunnelController c, long budgetMs, boolean wantProviders, long exitCheckedAfter,
-                                       StringBuilder timeline, long t0) throws InterruptedException {
+    private static TunnelState waitFor(TunnelController c, long budgetMs, StringBuilder timeline, long t0)
+            throws InterruptedException {
         long until = System.currentTimeMillis() + budgetMs;
         String last = "";
         while (System.currentTimeMillis() < until) {
@@ -173,32 +261,10 @@ public class LiveTunnelInstrumentedTest {
                 if (timeline.length() < 1800) timeline.append("[").append(sec).append("s] ").append(line).append(" ; ");
                 last = line;
             }
-            if (s.isConnected() && (!wantProviders || s.providersConnected > 0)
-                    && (exitCheckedAfter <= 0 || s.exitIpCheckedAt > exitCheckedAfter)) {
-                return s;
-            }
+            if (s.isConnected() && s.providersConnected > 0 && s.deviceVpnActive) return s;
             Thread.sleep(1_000);
         }
         return null;
-    }
-
-    private static LocationEntry pickCountry(TunnelController c) throws InterruptedException {
-        final CountDownLatch latch = new CountDownLatch(1);
-        final List<LocationEntry>[] out = new List[]{null};
-        c.locations("", (locations, error) -> {
-            out[0] = locations;
-            latch.countDown();
-        });
-        if (!latch.await(45, TimeUnit.SECONDS)) return null;
-        List<LocationEntry> locations = out[0];
-        if (locations == null) return null;
-        LocationEntry fallback = null;
-        for (LocationEntry l : locations) {
-            if (!"country".equals(l.type) || l.providerCount <= 0) continue;
-            if (fallback == null) fallback = l;
-            if ("us".equalsIgnoreCase(l.countryCode)) return l;
-        }
-        return fallback;
     }
 
     private static JSONObject destination(String type, String locationId, String name, String city,

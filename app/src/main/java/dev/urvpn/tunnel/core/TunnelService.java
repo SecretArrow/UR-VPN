@@ -119,9 +119,6 @@ public final class TunnelService extends VpnService {
                 @Override public void onLost(android.net.Network network) {
                     if (controller != null) controller.networkChanged();
                 }
-                @Override public void onLinkPropertiesChanged(android.net.Network network, android.net.LinkProperties linkProperties) {
-                    if (controller != null) controller.networkChanged();
-                }
             };
             cm.registerDefaultNetworkCallback(networkCallback);
         } catch (Throwable ignored) {
@@ -200,26 +197,21 @@ public final class TunnelService extends VpnService {
             android.util.Log.i("TetherIfaces", "reporting " + report.len() + " tether interface(s)"
                     + (platformTethered.isEmpty() ? "" : " from " + platformTethered));
             controller.pushHotspotInterfaces(report);
-            reapplyVpn(report);
+            reapplyVpn();
         } catch (Throwable t) {
             android.util.Log.w("TetherIfaces", "tether report failed", t);
         }
     }
 
     /**
-     * The tether subnets changed (or the hotspot switch did, on the next poll): rebuild the
-     * TUN's routes so the SDK's route-local NAT can carry the tethered gadgets — and clear
-     * them again when the hotspot is off. Establishing runs on the executor, never the main
-     * thread.
+     * Re-applies the session to the TUN bridge on the executor (never the main thread). The
+     * SDK's packet flow can end on its own; a bridge without a flow keeps the interface up and
+     * captures into a black hole, so this periodic touch is what starts a new flow.
      */
-    private void reapplyVpn(com.bringyour.hotspot.HotspotInterfaceList report) {
+    private void reapplyVpn() {
         final VpnTunBridge b = vpn;
         if (b == null) return;
-        final java.util.List<String> routes = controller.prefs().hotspotProxy()
-                ? TetherIfaces.routesFor(report)
-                : java.util.Collections.emptyList();
         VPN_EXECUTOR.execute(() -> {
-            b.setExtraRoutes(routes);
             TunnelSession ses = controller.currentSession();
             if (ses != null) b.applySession(ses);
         });

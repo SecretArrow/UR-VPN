@@ -225,7 +225,7 @@
     <string name="hotspot_proxy_off_hint">Nyalakan tunnel untuk memulai proxy hotspot.</string>
     <string name="hotspot_proxy_copy">Salin</string>
     <string name="hotspot_proxy_copied">Disalin</string>
-    <string name="hotspot_proxy_mode_hint">Perangkat tethering otomatis ikut tunnel tanpa konfigurasi apa pun di HP yang mendukung. Jika tidak, atur proxy di perangkat klien memakai baris endpoint di bawah. Setiap antarmuka punya host sendiri — klien USB harus memakai endpoint USB (bukan yang Wi-Fi) — beserta nama pengguna &amp; kata sandi di atas.</string>
+    <string name="hotspot_proxy_mode_hint">Android tidak meneruskan trafik perangkat yang ditether ke VPN aplikasi tanpa akses root, jadi perangkat tersebut tidak otomatis ikut tunnel. Di PC atau perangkat lain, atur proxy manual ke alamat dan port di bawah (pilih baris antarmuka yang dipakai perangkat itu: klien USB memakai baris USB, bukan Wi-Fi), lalu masukkan username dan password yang sama. Di Windows: Pengaturan → Jaringan &amp; Internet → Proxy → Pengaturan proxy manual.</string>
     <!-- Locations: sort, filter, loading -->
     <string name="sort_label">Urutkan</string>
     <string name="sort_providers">Provider terbanyak</string>
