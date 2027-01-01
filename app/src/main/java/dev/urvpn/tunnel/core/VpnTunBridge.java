@@ -7,7 +7,6 @@ import com.bringyour.sdk.IoLoop;
 import com.bringyour.sdk.Sdk;
 
 import java.io.IOException;
-import java.net.InetAddress;
 import java.util.List;
 
 /**
@@ -115,8 +114,8 @@ final class VpnTunBridge {
         b.setMtu(config.mtu);
         b.setBlocking(false); // the SDK's native flow polls the descriptor
         b.setUnderlyingNetworks(null);
-        b.allowFamily(InetAddress.AF_INET);
-        b.allowFamily(InetAddress.AF_INET6);
+        b.allowFamily(android.system.OsConstants.AF_INET);
+        b.allowFamily(android.system.OsConstants.AF_INET6);
         b.setMetered(false);
         b.addAddress(config.addressV4, config.prefixV4);
         b.addAddress(config.addressV6, config.prefixV6);

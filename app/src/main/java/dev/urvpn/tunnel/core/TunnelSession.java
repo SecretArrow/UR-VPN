@@ -728,10 +728,6 @@ final class TunnelSession {
         call(() -> device.setHotspotProxyEnabled(on));
     }
 
-    /** The SDK device the packet flow attaches to; null once the session is closed. */
-    com.bringyour.sdk.DeviceLocal device() {
-        return closed ? null : device;
-    }
 
     /** The phone's network changed: let the SDK re-evaluate its routes right away. */
     void networkChanged() {
