@@ -43,6 +43,8 @@ public final class TunnelService extends VpnService {
     public static final String CHANNEL_ID = "tunnel_status";
     public static final int NOTIFICATION_ID = 41;
     public static final String ACTION_STOP = "dev.urvpn.tunnel.action.STOP";
+    /** The forced stop: no graceful path may stand in its way, not even the app's own process. */
+    public static final String ACTION_STOP_FORCE = "dev.urvpn.tunnel.action.STOP_FORCE";
     public static final String ACTION_ROTATE = "dev.urvpn.tunnel.action.ROTATE";
     public static final String ACTION_APPLY_VPN = "dev.urvpn.tunnel.action.APPLY_VPN";
 
@@ -270,6 +272,27 @@ public final class TunnelService extends VpnService {
                 if (controller.prefs().deviceVpn()) startVpn();
             }
             return START_STICKY;
+        }
+        if (ACTION_STOP_FORCE.equals(action)) {
+            // the third unproductive tap on disconnect: the tunnel's state was already asked to
+            // stop; whatever still holds it — a wedged worker, a stuck SDK call — goes with the
+            // process. The write lands first, so the phone never brings the tunnel back by
+            // itself after this.
+            try {
+                controller.prefs().wasRunningNow(false);
+            } catch (Throwable ignored) {}
+            controller.stop();
+            stopVpn();
+            stopForeground(true);
+            stopSelf();
+            main.postDelayed(() -> {
+                try {
+                    android.os.Process.killProcess(android.os.Process.myPid());
+                } catch (Throwable ignored) {
+                    // already gone
+                }
+            }, 800);
+            return START_NOT_STICKY;
         }
         if (ACTION_STOP.equals(action)) {
             controller.stop();
@@ -529,6 +552,16 @@ public final class TunnelService extends VpnService {
      * alive until the interface is torn down. ACTION_STOP closes the interface, takes the
      * notification away and lets the system's binding go; stopService is the backstop.
      */
+    /** The forced stop, for the screens: the third tap that changed nothing. */
+    public static void forceStop(Context context) {
+        try {
+            context.startService(new Intent(context, TunnelService.class)
+                    .setAction(ACTION_STOP_FORCE).setPackage(context.getPackageName()));
+        } catch (Throwable ignored) {
+            // not running as the foreground app: the tunnel is not connected either
+        }
+    }
+
     public static void stop(Context context) {
         try {
             context.startService(new Intent(context, TunnelService.class)

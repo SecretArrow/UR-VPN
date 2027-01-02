@@ -188,6 +188,20 @@ public final class TunnelController {
         worker.post(this::stopOnWorker);
     }
 
+    /**
+     * The third unproductive tap on connect: whatever the tunnel is stuck in — a walk that will
+     * not finish, a busy state that answers nothing — is dropped at once and the connect starts
+     * over, fresh session and all. The normal guard ({@code start()} answers nothing while busy)
+     * is the point being bypassed here.
+     */
+    public void forceStart() {
+        worker.post(() -> {
+            generation.incrementAndGet();
+            abandonForRestart();
+            startOnWorker();
+        });
+    }
+
     /** Changes the destination (and the optional provider pin) while running or at rest. */
     public void setDestination(JSONObject destination, String providerId) {
         if (destination == null) return;
@@ -687,11 +701,38 @@ public final class TunnelController {
         TunnelSession s = session;
         session = null;
         if (s != null) {
-            try {
-                s.close();
-            } catch (Throwable ignored) {}
+            // the SDK's graceful close can wait on the network for seconds, and no stop and no
+            // start may stand behind it: the session is gone the moment this returns, and its
+            // close finishes on its own thread
+            CLOSE_EXECUTOR.execute(() -> {
+                try {
+                    s.close();
+                } catch (Throwable ignored) {}
+            });
         }
         notifyVpnHost();
+    }
+
+    /** Closes finished sessions off the worker, one at a time. */
+    private static final java.util.concurrent.ExecutorService CLOSE_EXECUTOR =
+            java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
+                Thread t = new Thread(r, "ur-session-close");
+                t.setDaemon(true);
+                return t;
+            });
+
+    /** What a forced restart leaves behind: the session is dropped, the counters start over. */
+    private void abandonForRestart() {
+        closeSession();
+        sessionStartedAt = 0;
+        connectingSince = 0;
+        speed.reset();
+        lastUsageRx = -1;
+        lastUsageTx = -1;
+        lastHadProviders = false;
+        lastHotspotDeviceCount = -1;
+        lostProvidersSince = 0;
+        lastAutoSwitchAt = 0;
     }
 
     private void notifyVpnHost() {

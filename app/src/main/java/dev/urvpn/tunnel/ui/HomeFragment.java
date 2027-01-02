@@ -71,6 +71,13 @@ public final class HomeFragment extends Fragment implements TunnelController.Lis
     private int lastHistoryStamp;
     private boolean stallOffered;
 
+    /** The unproductive taps: three of them inside the window escalate to the forced path. */
+    private static final long TAP_WINDOW_MS = 4_000;
+    private static final int FORCE_AFTER_TAPS = 3;
+    private int unproductiveTaps;
+    private long lastTapAt;
+    private boolean tapsForConnect;
+
     @Nullable
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container, @Nullable Bundle savedInstanceState) {
@@ -129,13 +136,37 @@ public final class HomeFragment extends Fragment implements TunnelController.Lis
 
     private void onConnectClicked() {
         TunnelState s = controller.state();
-        if (s.isBusy() || s.isConnected()) {
-            controller.stop();
-            TunnelService.stop(requireContext());
+        boolean wantConnect = !(s.isBusy() || s.isConnected());
+        long now = android.os.SystemClock.elapsedRealtime();
+        if (unproductiveTaps == 0 || wantConnect != tapsForConnect
+                || now - lastTapAt > TAP_WINDOW_MS) {
+            unproductiveTaps = 1;
+            tapsForConnect = wantConnect;
+        } else {
+            unproductiveTaps++;
+        }
+        lastTapAt = now;
+        // three taps that changed nothing: the next move is the forced one, at once
+        if (unproductiveTaps >= FORCE_AFTER_TAPS) {
+            unproductiveTaps = 0;
+            if (wantConnect) {
+                controller.forceStart();
+                TunnelService.start(requireContext());
+            } else {
+                TunnelService.forceStop(requireContext());
+            }
             return;
         }
-        // the whole consent/permission flow lives in the activity, shared with Locations
-        ((MainActivity) requireActivity()).connect();
+        if (wantConnect) {
+            // the whole consent/permission flow lives in the activity, shared with Locations
+            ((MainActivity) requireActivity()).connect();
+        } else {
+            controller.stop();
+            TunnelService.stop(requireContext());
+        }
+        // the tap itself is feedback: the hint about the coming forced tap shows now, not at
+        // the next state change (in the stuck case there is none)
+        render(controller.state());
     }
 
     @Override
@@ -154,6 +185,12 @@ public final class HomeFragment extends Fragment implements TunnelController.Lis
     public void onState(TunnelState s) {
         View root = getView();
         if (root == null) return;
+        // a state that actually moved answers the taps: the count starts over
+        if (s.status == TunnelState.Status.CONNECTED || s.status == TunnelState.Status.STOPPED
+                || s.status == TunnelState.Status.ERROR
+                || s.status == TunnelState.Status.SIGNED_OUT) {
+            unproductiveTaps = 0;
+        }
         try {
             render(s);
         } catch (Throwable ignored) {
@@ -207,6 +244,11 @@ public final class HomeFragment extends Fragment implements TunnelController.Lis
                 msg = getString(R.string.client_limit_retry, f.format(new Date(s.clientLimitRetryAt)));
             }
         }
+        // the taps are adding up and nothing has changed: the third one is the forced one
+        if (unproductiveTaps >= FORCE_AFTER_TAPS - 1) {
+            msg = getString(tapsForConnect
+                    ? R.string.hint_tap_force_connect : R.string.hint_tap_force_stop);
+        }
         statusMessage.setText(msg);
 
         // the platform VPN leg: up, down, or an explanation why it could not start
@@ -253,9 +295,10 @@ public final class HomeFragment extends Fragment implements TunnelController.Lis
         else prov = prov + " · " + getString(R.string.providers_count, s.providersConnected);
         providerLabel.setText(prov);
 
-        boolean busy = s.isBusy();
-        connectButton.setEnabled(!busy);
-        connectButton.setText(s.isConnected() ? getString(R.string.action_disconnect) : getString(R.string.action_connect));
+        // the button never disables: a tap while it connects means disconnect, and three taps
+        // that change nothing escalate to the forced path — a dead button answers neither
+        connectButton.setText(s.isConnected() || s.isBusy()
+                ? getString(R.string.action_disconnect) : getString(R.string.action_connect));
         rotateButton.setEnabled(s.isConnected());
         checkIpButton.setEnabled(s.isConnected());
 

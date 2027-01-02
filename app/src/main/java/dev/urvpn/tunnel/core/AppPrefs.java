@@ -83,6 +83,15 @@ public final class AppPrefs {
     public boolean wasRunning() { return p.getBoolean("was_running", false); }
     public void wasRunning(boolean v) { p.edit().putBoolean("was_running", v).apply(); }
 
+    /** The forced stop's write: it must be on disk before the process goes away with it. */
+    public void wasRunningNow(boolean v) {
+        try {
+            p.edit().putBoolean("was_running", v).commit();
+        } catch (Throwable ignored) {
+            // the apply variant already queued it
+        }
+    }
+
     /** The realtime event switches. */
     public boolean notifConnected() { return p.getBoolean("notif_connected", true); }
     public void notifConnected(boolean v) { p.edit().putBoolean("notif_connected", v).apply(); }

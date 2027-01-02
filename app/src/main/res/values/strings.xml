@@ -15,6 +15,8 @@
     <string name="status_client_limit">Batas client</string>
     <string name="status_signed_out">Belum masuk</string>
     <string name="status_error">Kesalahan</string>
+    <string name="hint_tap_force_connect">Belum ada perubahan — ketuk sekali lagi untuk memulai ulang dipaksa</string>
+    <string name="hint_tap_force_stop">Belum terputus juga — ketuk sekali lagi untuk memutus paksa</string>
     <string name="hint_tap_connect">Tekan Hubungkan untuk membuat tunnel. Semua aplikasi melewati URnetwork lewat VPN perangkat (ikon kunci di status bar).</string>
     <string name="label_destination">Tujuan</string>
     <string name="destination_best_available">Terbaik tersedia</string>

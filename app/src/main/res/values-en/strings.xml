@@ -14,6 +14,8 @@
     <string name="status_client_limit">Client limit</string>
     <string name="status_signed_out">Signed out</string>
     <string name="status_error">Error</string>
+    <string name="hint_tap_force_connect">Nothing changed yet — tap once more to force a restart</string>
+    <string name="hint_tap_force_stop">Still not disconnected — tap once more to force it</string>
     <string name="hint_tap_connect">Tap Connect to open the tunnel. Every app on the phone goes through URnetwork (the VPN key icon appears).</string>
     <string name="label_destination">Destination</string>
     <string name="destination_best_available">Best available</string>
